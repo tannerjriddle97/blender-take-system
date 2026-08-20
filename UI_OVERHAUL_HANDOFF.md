@@ -1,31 +1,24 @@
-# Blender Take System - UI Overhaul Handoff
+# Blender Take System - v0.7.0 UI Overhaul Completion Handoff
 
-Last updated: 2026-07-27
+Last updated: 2026-08-20
 
-This document hands the next Codex chat a focused product and engineering brief
-for a complete Take Manager UI cleanup, with special attention to the confusing
-batch-render workflow. It supplements, rather than replaces,
-`BLENDER_TAKE_SYSTEM_HANDOFF.md`.
+Status: completed in commits `2c51c17`, `45e23d4`, and `d6e7f7a`; released as
+v0.7.0 at `9f39e44`. The Phase A-F material below is retained as design
+rationale and acceptance evidence, not pending work. Current agents should read
+`AGENTS.md`, `AI_CONTEXT.md`, and `ARCHITECTURE.md` first.
 
 ## Suggested first message in the next chat
 
-> Continue the Blender Take System project in
-> `C:\Codex_Playpen\blender-take-system`. Start by reading
-> `UI_OVERHAUL_HANDOFF.md`, `BLENDER_TAKE_SYSTEM_HANDOFF.md`, and
-> `blender_take_system\README.md`. The next task is a complete Take Manager UI
-> cleanup, especially the batch-render workflow. Begin with a read-only audit of
-> the current UI in code and in the connected Blender scene, propose a concrete
-> information architecture and low-risk implementation sequence, then implement
-> it on a feature branch. You may freely rearrange panels and controls, rename
-> actions, and consolidate or remove redundant UI entry points when that is more
-> intuitive. Preserve all engine, inheritance, recording, render transaction,
-> and scene-safety invariants. Use Blender MCP for live inspection and
-> validation; do not use desktop control unless I explicitly authorize it. Do
-> not mutate my live scene merely to inspect or sketch the UI.
+> Continue the released v0.7.0 Blender Take System. Treat this document as the
+> completed UI design rationale, not an implementation request. Read
+> `AGENTS.md`, `AI_CONTEXT.md`, `ARCHITECTURE.md`, and relevant tests before
+> changing code. Preserve selection/application separation, read-only drawing
+> and planning, inherited configuration semantics, render transactions, and
+> live-scene safety.
 
 ## User intent
 
-The user's current assessment is:
+The user's pre-overhaul assessment was:
 
 - batch-render functionality and UI are messy and confusing;
 - most of the add-on UI now needs a complete cleanup or overhaul;
@@ -35,8 +28,8 @@ The user's current assessment is:
 - the overhaul is explicitly authorized to rearrange the interface wherever a
   different structure is cleaner or more intuitive.
 
-The next chat is not required to preserve the current panel grouping, control
-order, hierarchy-row shortcuts, labels, or duplicated entry points. It may:
+The completed implementation was authorized to change panel grouping, control
+order, hierarchy-row shortcuts, labels, and duplicated entry points. It did:
 
 - move controls between panels;
 - merge related sections;
@@ -46,8 +39,9 @@ order, hierarchy-row shortcuts, labels, or duplicated entry points. It may:
 - change which advanced panels start collapsed;
 - replace icon-only actions with labels, menus, or selected-take actions.
 
-This is permission to redesign the interface, not to silently change take
-semantics, render behavior, persistent data, or safety guarantees.
+This authorization applied to v0.7.0 and was not permission to silently change
+take semantics, render behavior, persistent data, or safety guarantees. Future
+UI changes must obtain their own scope from the current user request.
 
 The user is new to GitHub. Explain branches, commits, pushes, and releases in
 plain language when they matter. The project may remain completely public, and
@@ -59,7 +53,7 @@ This project was brought onto the public GitHub repository:
 
 `https://github.com/tannerjriddle97/blender-take-system`
 
-The work completed in this chat includes:
+Work through v0.6.2 included:
 
 1. GitHub authentication and initial public repository setup.
 2. Phase 6 automatic take recording.
@@ -74,21 +68,20 @@ The work completed in this chat includes:
    - native Cycles render-denoiser selection;
    - Cycles Transparent Glass.
 
-Current release state:
+Current release state after the completed overhaul:
 
-- Main commit: `701e6a274c638de3672de73983c0b8702236526d`
-- Release: `v0.6.2`
+- Main/release commit: `9f39e44b7478e917005a735fddb5e4f8616e1d7c`
+- Release: `v0.7.0`
 - Release page:
-  `https://github.com/tannerjriddle97/blender-take-system/releases/tag/v0.6.2`
-- ZIP:
-  `C:\Codex_Playpen\blender-take-system\dist\blender_take_system_v0_6_2.zip`
+  `https://github.com/tannerjriddle97/blender-take-system/releases/tag/v0.7.0`
+- ZIP: `blender_take_system_v0_7_0.zip`
 - ZIP SHA-256:
-  `7FB000AA3CB1E189DF5ED70F271ED9F4131D50E8ACD6089275B9C23C3FBF3DFF`
+  `C363B7D2004F7F01D580844099502753FC12E10579ED04F29D3A8312086BE432`
 - Persistent schema: `2`
 - Declared Blender support: `4.0+`
 - Verified Blender versions: `5.1.2` and `5.2.0`
 
-At the end of the v0.6.2 update, the add-on was active in:
+Historical live-scene evidence: at the end of the v0.6.2 update, the add-on was active in:
 
 `C:\Users\obbra\Desktop\TakeTest.blend`
 
@@ -96,7 +89,7 @@ The scene then contained 3 takes, 73 overrides, 3 objects, and 2 materials. A
 comprehensive before/after fingerprint was identical when v0.6.2 was activated.
 Do not assume those counts are still current; inspect them again read-only.
 
-## Current UI inventory
+## Pre-overhaul UI inventory
 
 The production UI is concentrated in:
 
@@ -106,7 +99,7 @@ The production UI is concentrated in:
 - queue, preflight, path derivation, and render transaction logic in
   `blender_take_system\engine.py`
 
-The current Properties > Scene structure is:
+The pre-v0.7 Properties > Scene structure was:
 
 1. **Take Manager**
    - separate Selected and Applied labels;
@@ -137,10 +130,34 @@ The render-profile editor is a native Blender dialog and is functionally sound.
 Its layout can be revisited for consistency, but its transactional behavior
 must remain intact.
 
-## Why the current workflow feels confusing
+## Implemented v0.7.0 information architecture
 
-These are evidence-based hypotheses from the current code and should be checked
-against the live UI and the user's reactions before implementation:
+The final implementation deliberately differs from some early proposals below:
+
+1. **Master Render Settings** separates the inherited/global baseline from
+   per-take decisions and requires a deliberate edit action.
+2. **Take Manager** keeps the hierarchy central, exposes selected/applied state,
+   uses one Add Take action under the highlighted row, recursively duplicates a
+   branch, and keeps compact camera/gear/queue controls on each row because live
+   testing showed that point-of-use access was valuable.
+3. **Selected Take Settings** uses progressive disclosure rather than a large
+   always-visible settings panel.
+4. **Capture Changes** combines automatic recording and one-shot recent-action
+   capture inside the manager workflow.
+5. **Render Queue** is collapsed by default but shows the complete
+   hierarchy-ordered plan, inclusion, resolved camera, destination, format,
+   resolution, readiness, bulk inclusion, explicit Preflight, and Review &
+   Render confirmation.
+6. **Advanced Overrides** remains available and visually secondary.
+
+Selection still does not apply a take. Camera/render settings on a different
+take explicitly confirm before applying and changing the live Scene. Ordinary
+draw and queue planning remain read-only. Persistent schema remains 2.
+
+## Why the pre-overhaul workflow felt confusing
+
+These evidence-based hypotheses were validated during implementation and drove
+the final structure:
 
 - The main hierarchy row carries too many unlabeled icons with unrelated jobs.
 - Selection and application are correctly separate internally but visually
@@ -166,9 +183,9 @@ against the live UI and the user's reactions before implementation:
 - The warning about irreversible files is accurate but disconnected from the
   concrete files about to be written.
 
-## Product goals for the overhaul
+## Accepted product goals
 
-The cleaned-up UI should let a first-time user understand the normal workflow
+The cleaned-up UI was designed to let a first-time user understand the normal workflow
 without reading the full manual:
 
 1. Create or select a take.
@@ -188,9 +205,10 @@ The UI should progressively disclose complexity:
 - advanced override records remain available but visually secondary;
 - icons supplement labels and tooltips instead of replacing all explanation.
 
-## Recommended target information architecture
+## Initial target information architecture (historical)
 
-Treat this as a starting proposal to validate in Blender, not a rigid mockup.
+This was the starting proposal, not the final contract. The implemented result
+and deliberate deviations are recorded above and in `AI_CONTEXT.md`.
 
 ### 1. Take Manager
 
@@ -322,9 +340,20 @@ Whether the plan is runtime-only or cached must be decided deliberately. Prefer
 a freshly derived, runtime-only view unless profiling proves otherwise.
 Merely drawing the panel must not apply takes or mutate scene data.
 
-## Implementation sequence
+## Implementation sequence and outcome
 
-### Phase A - Read-only audit and baseline
+All phases below are complete. Mapping:
+
+| Phase | Result | Primary commit/evidence |
+|---|---|---|
+| A | Baseline/read-only audit and realistic width targets established | `30e2f1c` brief plus GUI fixtures |
+| B | Read-only batch plan and runtime result model added without schema change | `2c51c17` |
+| C | Full visible queue, bulk inclusion, preflight, review, result reporting | `2c51c17` |
+| D | Manager hierarchy/actions/capture simplified | `45e23d4`, `d6e7f7a` |
+| E | Master vs per-take settings hierarchy and confirmed row settings actions | `45e23d4`, `d6e7f7a` |
+| F | Full background/package and wide/narrow/review/settings GUI validation; v0.7.0 published | `9f39e44`, tag `v0.7.0` |
+
+### Phase A - Read-only audit and baseline [completed]
 
 1. Create a feature branch, suggested name: `ui-overhaul`.
 2. Confirm the worktree is clean and v0.6.2 tests pass.
@@ -336,14 +365,14 @@ Merely drawing the panel must not apply takes or mutate scene data.
 6. Ask the user only the small number of preference questions that materially
    change information architecture.
 
-### Phase B - State/view-model helpers
+### Phase B - State/view-model helpers [completed]
 
 1. Extract small read-only helpers for selected/applied status and row badges.
 2. Add the authoritative batch-plan/preflight result model.
 3. Unit/integration-test planning independently from actual rendering.
 4. Keep schema 2 unless a persistent field is demonstrably necessary.
 
-### Phase C - Batch workflow first
+### Phase C - Batch workflow first [completed]
 
 1. Replace the selected-take-only batch box with a visible queue.
 2. Show derived output and validation per take.
@@ -355,7 +384,7 @@ Merely drawing the panel must not apply takes or mutate scene data.
 This is the highest-value vertical slice and should establish the visual language
 for the rest of the add-on.
 
-### Phase D - Main Take Manager cleanup
+### Phase D - Main Take Manager cleanup [completed]
 
 1. Simplify hierarchy rows.
 2. Consolidate selected/applied state and Apply behavior.
@@ -363,14 +392,14 @@ for the rest of the add-on.
 4. Move secondary take actions into a compact, predictable location.
 5. Remove repeated status labels and duplicated settings.
 
-### Phase E - Camera, render profile, and override inspector
+### Phase E - Camera, render profile, and override inspector [completed]
 
 1. Align headings, ownership language, icons, spacing, and disabled-state help.
 2. Make direct versus inherited state visible without long paragraphs.
 3. Preserve the existing native render-profile controls and transactional dialog.
 4. Keep the override inspector advanced and collapsed.
 
-### Phase F - Validation, polish, and release
+### Phase F - Validation, polish, and release [completed]
 
 1. Test narrow and wide panel layouts.
 2. Run a non-background GUI draw smoke test for every panel/dialog.
@@ -407,10 +436,11 @@ for the rest of the add-on.
 Keep all existing lanes green:
 
 ```powershell
-& 'C:\Codex_Playpen\blender-take-system\tests\run_take_system_tests.ps1'
+& '.\tests\run_take_system_tests.ps1'
+& '.\tests\run_take_system_gui_tests.ps1'
 ```
 
-Add focused coverage for:
+Focused coverage added by the overhaul and required for future regressions:
 
 - batch plan order;
 - per-take camera/output/format/resolution preview;
@@ -428,9 +458,9 @@ The existing suite already covers real rendering, output derivation, collisions,
 whole-queue preflight, partial failures, cancellation, exact restoration,
 save/reload, and isolated ZIP installation. Extend it rather than replacing it.
 
-## Acceptance criteria
+## Acceptance criteria and verification
 
-The overhaul is successful when:
+The overhaul was accepted after these criteria were implemented and exercised:
 
 - a new user can identify selected versus applied state immediately;
 - the most common next action is visually obvious;
@@ -448,15 +478,15 @@ The overhaul is successful when:
 
 ## Scope discipline
 
-Do not combine the first UI pass with unrelated Phase 7 work such as JSON
-exchange, thumbnails, or drag-and-drop.
+Do not combine future UI changes with unrelated Phase 7 work such as JSON
+exchange, thumbnails, or drag-and-drop unless the user explicitly scopes them
+together.
 
 Do not rewrite the proven hierarchy, override, recording, or render transaction
 engine merely to make panel code shorter. Add narrow read-only view models and a
 shared batch-plan seam where the new workflow genuinely requires them.
 
-Do not treat either the existing layout or the target layout in this handoff as
-fixed. Rearrange, consolidate, rename, or remove redundant UI entry points when
-that produces a cleaner workflow. Validate the direction with the user after
-the first working batch vertical slice, then apply the same language to the
-remaining panels.
+Do not treat either the old proposal or the released layout as permanently
+fixed. Future rearrangement still requires workflow inspection, a coherent
+information-architecture proposal, preservation of semantics, and validation
+with the user.

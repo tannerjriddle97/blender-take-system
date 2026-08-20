@@ -583,7 +583,7 @@ deliberately deferred as a stretch goal; version 0.7.0 performs no preview
 generation or background thumbnail maintenance.
 
 The example script
-`C:\Codex_Playpen\blender-take-system\examples\take_system_phase_1_2_demo.py` creates three cubes
+`examples/take_system_phase_1_2_demo.py` creates three cubes
 and Main/Red/Blue takes. Main is white with base transforms and visibility; Red
 lifts Cube 1 and hides Cube 3 at render; Blue lowers Cube 1 and hides Cube 2 in
 the viewport.
@@ -594,44 +594,44 @@ From PowerShell, the runner rebuilds the ZIP and uses the newest installed
 Blender automatically:
 
 ```powershell
-& 'C:\Codex_Playpen\blender-take-system\tests\run_take_system_tests.ps1'
+& '.\tests\run_take_system_tests.ps1'
 
 # Or select a particular Blender executable:
-& 'C:\Codex_Playpen\blender-take-system\tests\run_take_system_tests.ps1' `
+& '.\tests\run_take_system_tests.ps1' `
   -BlenderPath 'C:\Program Files\Blender Foundation\Blender 5.2\blender.exe'
 
 # Optional interactive draw smoke tests at wide and ~310 px Properties widths,
 # including the Review Batch Render dialog:
-& 'C:\Codex_Playpen\blender-take-system\tests\run_take_system_gui_tests.ps1'
+& '.\tests\run_take_system_gui_tests.ps1'
 
 # Or run individual lanes:
 & 'C:\Program Files\Blender Foundation\Blender 5.2\blender.exe' `
   --background --factory-startup --python-exit-code 1 `
-  --python 'C:\Codex_Playpen\blender-take-system\tests\take_system_core_test.py'
+  --python '.\tests\take_system_core_test.py'
 
 & 'C:\Program Files\Blender Foundation\Blender 5.2\blender.exe' `
   --background --factory-startup --python-exit-code 1 `
-  --python 'C:\Codex_Playpen\blender-take-system\tests\take_system_collection_state_test.py'
+  --python '.\tests\take_system_collection_state_test.py'
 
 & 'C:\Program Files\Blender Foundation\Blender 5.2\blender.exe' `
   --background --factory-startup --python-exit-code 1 `
-  --python 'C:\Codex_Playpen\blender-take-system\tests\take_system_recording_test.py'
+  --python '.\tests\take_system_recording_test.py'
 
 & 'C:\Program Files\Blender Foundation\Blender 5.2\blender.exe' `
   --background --factory-startup --python-exit-code 1 `
-  --python 'C:\Codex_Playpen\blender-take-system\tests\take_system_phase5_test.py'
+  --python '.\tests\take_system_phase5_test.py'
 
 & 'C:\Program Files\Blender Foundation\Blender 5.2\blender.exe' `
   --background --factory-startup --python-exit-code 1 `
-  --python 'C:\Codex_Playpen\blender-take-system\tests\take_system_render_profile_test.py'
+  --python '.\tests\take_system_render_profile_test.py'
 
 & 'C:\Program Files\Blender Foundation\Blender 5.2\blender.exe' `
   --background --factory-startup --python-exit-code 1 `
-  --python 'C:\Codex_Playpen\blender-take-system\tests\take_system_batch_render_test.py'
+  --python '.\tests\take_system_batch_render_test.py'
 
 & 'C:\Program Files\Blender Foundation\Blender 5.2\blender.exe' `
   --background --factory-startup --python-exit-code 1 `
-  --python 'C:\Codex_Playpen\blender-take-system\tests\take_system_persistence_test.py'
+  --python '.\tests\take_system_persistence_test.py'
 ```
 
 The addon declares Blender 4.0+ compatibility. Automated runs have passed in

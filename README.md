@@ -12,18 +12,38 @@ variants without duplicating scene content.
 
 ## Documentation
 
+- [AI contributor contract](AGENTS.md)
+- [Compact current context and decision log](AI_CONTEXT.md)
+- [Architecture and invariants](ARCHITECTURE.md)
+- [Contribution, test, and release procedure](CONTRIBUTING.md)
+- [Release changelog](CHANGELOG.md)
 - [User guide and API examples](blender_take_system/README.md)
-- [Engineering handoff](BLENDER_TAKE_SYSTEM_HANDOFF.md)
+- [Detailed engineering handoff](BLENDER_TAKE_SYSTEM_HANDOFF.md)
+- [Completed v0.7 UI-overhaul rationale](UI_OVERHAUL_HANDOFF.md)
 - [Original product specification](blender_take_system_addon_prompt.md)
+
+New agents should read `AGENTS.md` and `AI_CONTEXT.md` first. The compact
+context file is the canonical current-state summary; the longer handoffs retain
+implementation history and deeper failure rationale.
 
 ## Repository layout
 
 - `blender_take_system/` — installable add-on package
 - `tests/` — Blender background integration and regression tests
 - `examples/` — small example-scene scripts
-- `BLENDER_TAKE_SYSTEM_HANDOFF.md` — architecture, invariants, and release notes
+- `AI_CONTEXT.md` — current state, recent decisions, risks, and validation
+- `ARCHITECTURE.md` — module boundaries, invariants, and extension seams
+- `BLENDER_TAKE_SYSTEM_HANDOFF.md` — detailed historical engineering rationale
 
 ## Build and test
+
+Fast documentation/context integrity check:
+
+```powershell
+python .\tests\check_documentation.py
+```
+
+Run this Blender-independent check before pushes and pull requests.
 
 From PowerShell:
 

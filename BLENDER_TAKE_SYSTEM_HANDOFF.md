@@ -1,23 +1,24 @@
-# Blender Take System - Phase 6 Engineering Handoff
+# Blender Take System - v0.7.0 Engineering Handoff
 
-Last updated: 2026-07-27
+Last updated: 2026-08-20
 
-This is the self-contained project handoff for the Blender Take System add-on in
-`C:\Codex_Playpen\blender-take-system`. It is written so a new Codex chat can continue development
-without the previous conversation.
+Status: current architectural reference through v0.7.0. For the lowest-token
+current state and reverse-chronological decision delta, read `AGENTS.md` and
+`AI_CONTEXT.md` first. `ARCHITECTURE.md` is the canonical boundary/invariant
+map. This file retains deeper implementation and failure rationale.
 
-The next planned work is a complete Take Manager and batch-render UI overhaul.
-Read `UI_OVERHAUL_HANDOFF.md` for the focused product brief, implementation
-sequence, and acceptance criteria before changing UI code.
+The Take Manager and batch-render UI overhaul described in
+`UI_OVERHAUL_HANDOFF.md` is complete in v0.7.0. Do not reimplement its Phase
+A-F plan. Remaining Phase 7 ideas are unapproved backlog, not active work.
 
 Suggested first message in a new chat:
 
-> Continue the Blender Take System project described in
-> `C:\Codex_Playpen\blender-take-system\BLENDER_TAKE_SYSTEM_HANDOFF.md`. Read that file, the
-> original product prompt, and the add-on README before changing code. Preserve
-> the Phase 6 invariants and run the relevant Blender background tests. Use the
-> Blender MCP connection for live inspection when available; do not use desktop
-> control unless I explicitly authorize it in the new chat.
+> Continue the Blender Take System repository. Read `AGENTS.md`,
+> `AI_CONTEXT.md`, `ARCHITECTURE.md`, and the tests closest to the requested
+> change before editing. Preserve the documented persistence, inheritance,
+> recording, rendering, transaction, and live-scene invariants. Treat current
+> tests as executable specifications and update the compact context record with
+> every meaningful change.
 
 ## Executive summary
 
@@ -27,7 +28,7 @@ hierarchy of child takes. A take stores property-value overrides without
 duplicating the scene. Applying a take resolves Main-to-leaf inheritance and
 writes the deepest value for each logical property.
 
-Phases 1 through 6 are complete:
+Phases 1 through 6 and the v0.7.0 UI overhaul are complete:
 
 1. Persistent scene-local data model and Main bootstrap.
 2. Generic manual property capture and apply/resolve engine.
@@ -52,20 +53,25 @@ Features added along the way include:
 - exact typed storage, including persistent Blender ID pointers and exact float
   payloads;
 - changed-only application to avoid redundant RNA setter/depsgraph work.
+- a separate Master Render Settings surface and progressive disclosure;
+- one highlighted-parent Add Take action and recursive subtree duplication;
+- per-row camera/render controls with explicit apply confirmation;
+- a read-only hierarchy-ordered Render Queue with explicit preflight and review.
 
 The next planned milestone is the Phase 7/stretch backlog: JSON exchange,
 ordering improvements, and opt-in take previews/thumbnails.
 
 Current release:
 
-- Add-on version: `0.6.2`
+- Add-on version: `0.7.0`
 - Persistent schema: `2`
 - Declared Blender support: `4.0.0+`
 - Actually tested: Blender `5.1.2` and `5.2.0`
-- Release ZIP:
-  `C:\Codex_Playpen\blender-take-system\dist\blender_take_system_v0_6_2.zip`
+- Release commit: `9f39e44b7478e917005a735fddb5e4f8616e1d7c`
+- Release: `https://github.com/tannerjriddle97/blender-take-system/releases/tag/v0.7.0`
+- Release ZIP: `blender_take_system_v0_7_0.zip`
 - ZIP SHA-256:
-  `7FB000AA3CB1E189DF5ED70F271ED9F4131D50E8ACD6089275B9C23C3FBF3DFF`
+  `C363B7D2004F7F01D580844099502753FC12E10579ED04F29D3A8312086BE432`
 
 ## Documentation audit
 
@@ -74,7 +80,7 @@ but it is not yet a complete formal developer reference.
 
 What is strong:
 
-- `README.md` is detailed and current through v0.6.2. It covers installation,
+- `blender_take_system/README.md` is detailed and current through v0.7.0. It covers installation,
   UI access, hierarchy behavior, automatic recording, inherited render
   profiles, camera/render workflows, transactional batch behavior, collection
   states, recent-action capture, performance, limitations, scripting examples,
@@ -93,16 +99,17 @@ What is strong:
 
 Remaining documentation weaknesses:
 
-- Before this file, there was no single maintainer-oriented architecture and
-  release handoff.
+- `AI_CONTEXT.md` requires disciplined updates; its usefulness will decay if a
+  future contributor skips the update protocol.
 - Some small public helpers do not have docstrings, including lookup/value
   utilities such as `find_take`, `active_take`, `read_path_value`,
   `decoded_override_value`, and `resolved_scene_value`.
 - `engine.py` and `recent.py` are large. Their internal comments are useful, but
   the modules would benefit from future subdivision and typed interface
   boundaries.
-- There is no generated API reference, formal semantic-versioning/API-stability
-  promise, changelog, or architecture decision record.
+- There is no generated API reference or formal semantic-versioning/API-
+  stability promise. `AI_CONTEXT.md` is the compact decision log rather than a
+  full ADR collection.
 - Blender 4.x is declared but still lacks a real automated/manual validation
   lane.
 
@@ -112,9 +119,7 @@ public SDK whose every callable is a supported external API.
 
 ## Product intent and scope
 
-The original request is in:
-
-`C:\Codex_Playpen\blender-take-system\blender_take_system_addon_prompt.md`
+The original request is in `blender_take_system_addon_prompt.md`.
 
 Primary production use cases:
 
@@ -138,17 +143,21 @@ Explicit non-goals/current deferrals:
 
 | Path | Purpose |
 | --- | --- |
-| `C:\Codex_Playpen\blender-take-system\blender_take_system\__init__.py` | Add-on metadata, registration, handlers, timer, migration bootstrap, hot reload, teardown |
-| `C:\Codex_Playpen\blender-take-system\blender_take_system\model.py` | Persistent Blender `PropertyGroup` schema |
-| `C:\Codex_Playpen\blender-take-system\blender_take_system\engine.py` | Hierarchy, paths, typed storage, capture, resolve/apply, camera/render helpers, batch transaction |
-| `C:\Codex_Playpen\blender-take-system\blender_take_system\recent.py` | Runtime-only recent-action diff tracker and large-scene collection performance path |
-| `C:\Codex_Playpen\blender-take-system\blender_take_system\recording.py` | Phase 6 eligibility, message-bus wakeups, quiet-period commits, lifecycle reconciliation, runtime status |
-| `C:\Codex_Playpen\blender-take-system\blender_take_system\operators.py` | Undoable UI operators, capture menu hook, camera/render dialogs, synchronous render callback |
-| `C:\Codex_Playpen\blender-take-system\blender_take_system\ui.py` | Properties-editor UI lists and panels |
-| `C:\Codex_Playpen\blender-take-system\blender_take_system\README.md` | User guide, behavior reference, limitations, test instructions |
-| `C:\Codex_Playpen\blender-take-system\tests\` | Blender background integration/regression tests and package builder |
-| `C:\Codex_Playpen\blender-take-system\examples\take_system_phase_1_2_demo.py` | Small Main/Red/Blue example scene script |
-| `C:\Codex_Playpen\blender-take-system\dist\blender_take_system_v0_6_2.zip` | Current installable release |
+| `AGENTS.md` | AI contributor contract and required update procedure |
+| `AI_CONTEXT.md` | Compact current truth, recent decision delta, open work, risks, test evidence |
+| `ARCHITECTURE.md` | Canonical module boundaries, data flow, invariants, and extension seams |
+| `CONTRIBUTING.md` | Test routing, risk gates, live-scene safety, and release procedure |
+| `blender_take_system/__init__.py` | Add-on metadata, registration, handlers, timer, migration bootstrap, hot reload, teardown |
+| `blender_take_system/model.py` | Persistent Blender `PropertyGroup` schema |
+| `blender_take_system/engine.py` | Hierarchy, paths, typed storage, capture, resolve/apply, camera/render helpers, batch plan/transaction |
+| `blender_take_system/recent.py` | Runtime-only recent-action diff tracker and large-scene collection performance path |
+| `blender_take_system/recording.py` | Phase 6 eligibility, message-bus wakeups, quiet-period commits, lifecycle reconciliation, runtime status |
+| `blender_take_system/operators.py` | Undoable UI operators, capture menu hook, camera/render dialogs, synchronous render callback |
+| `blender_take_system/ui.py` | Read-only Properties-editor lists and panels |
+| `blender_take_system/README.md` | User guide, behavior reference, limitations, test instructions |
+| `tests/` | Blender background/GUI integration tests and package builder |
+| `examples/take_system_phase_1_2_demo.py` | Small Main/Red/Blue example scene script |
+| GitHub release asset | Immutable installable `blender_take_system_v0_7_0.zip` |
 
 The package builder deliberately includes only:
 
@@ -535,10 +544,10 @@ Engine-specific where available:
 - Eevee/Eevee Next: compatible render sample field.
 - Workbench: lighting, color mode, shadows, cavity, specular highlight.
 
-The v0.6.2 UI workflow is:
+The v0.7.0 render-profile workflow is:
 
-1. Apply/select the take.
-2. Click the row's Output icon or **Edit Render Profile...**.
+1. Highlight the take and click its row gear.
+2. If it is not applied, explicitly confirm the live-scene apply.
 3. On a child, enable only the groups that should be direct.
 4. Edit Blender's native render controls and Apply.
 5. Disable a group to inherit it, or use **Inherit All Render Groups**.
@@ -704,9 +713,9 @@ Hot reload logic explicitly reloads submodules when Blender retains an older
 package module during an in-place ZIP update. Teardown removes every handler,
 timer, menu hook, registered class, Scene property, and runtime cache.
 
-Schema 2 added Phase 5 persistent state. Phases 6 and the v0.6.2 render-profile
-updates add no persistent fields or changed interpretations, so version 0.6.2
-retains schema 2. Opening v0.4.x data
+Schema 2 added Phase 5 persistent state. Phase 6, the v0.6.x render-profile
+updates, and the v0.7.0 UI/batch planning changes add no incompatible persistent
+fields or changed interpretations, so version 0.7.0 retains schema 2. Opening v0.4.x data
 migrates in place:
 
 - existing takes and overrides remain;
@@ -755,7 +764,7 @@ depsgraph callback.
 Primary runner:
 
 ```powershell
-& 'C:\Codex_Playpen\blender-take-system\tests\run_take_system_tests.ps1' `
+& '.\tests\run_take_system_tests.ps1' `
   -BlenderPath 'C:\Program Files\Blender Foundation\Blender 5.2\blender.exe'
 ```
 
@@ -803,11 +812,13 @@ The suite covers:
 - save/reload persistence;
 - clean packaged install and functional use.
 
-All lanes passed in Blender 5.1.2 during earlier releases and in Blender 5.2.0
-for Phase 6 on 2026-07-27. The focused v0.6.2 render-profile lane also passed in
-Blender 5.1.2 and 5.2.0. The package hash listed in this handoff was rechecked
-on disk after the final v0.6.2 build. Blender 4.x remains a
-declared-but-unverified compatibility target.
+All lanes passed in Blender 5.1.2 during earlier releases. On 2026-08-20, the
+v0.7.0 source passed all 14 background lanes, isolated packaged installation,
+and four non-background GUI cases in Blender 5.2.0 LTS. The GUI cases covered
+wide and approximately 310-pixel Properties widths, render review, and settings
+apply confirmation/dialog behavior. The release archive's eight entries were
+independently hashed against source; its GitHub asset digest matched the SHA-256
+listed above. Blender 4.x remains a declared-but-unverified compatibility target.
 
 An isolated non-background Blender 5.2 GUI-context smoke test also verified the
 real record-toggle operator, Undo shutdown/rebaseline, restart after Undo,
@@ -822,7 +833,7 @@ resolution/transparency application in a factory-startup scene.
 Build the release ZIP independently with:
 
 ```powershell
-& 'C:\Codex_Playpen\blender-take-system\tests\build_take_system_package.ps1'
+& '.\tests\build_take_system_package.ps1'
 ```
 
 The builder creates a temporary archive, verifies the exact entry list, hashes
@@ -944,7 +955,9 @@ Thumbnail guidance:
    updates.
 9. Use isolated factory-startup Blender tests before live-scene tests.
 10. Add migration logic and save/reload coverage for persistent schema changes.
-11. Rebuild and verify the installable ZIP after source changes.
+11. Rebuild and verify the installable ZIP after distributable source changes,
+    using a new version or branch-specific output path; never replace a
+    published version with different bytes.
 12. Add a Blender 4.x validation lane before claiming verified 4.x support.
 13. Prefer MCP for live Blender work. Desktop control needs fresh explicit
     authorization in the chat doing that work.
@@ -1022,3 +1035,5 @@ A future phase is not complete until:
 - schema/version changes are deliberate and migrated;
 - the ZIP is rebuilt, entry-verified, install-tested, and hashed;
 - any connected user Scene is compared before/after without content loss.
+- `AI_CONTEXT.md` contains the compact what/why/design/semantics/tests/residual
+  record for the change.
