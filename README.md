@@ -5,7 +5,7 @@ Take Manager. It stores property overrides in a Main-rooted hierarchy so one
 scene can hold material, transform, visibility, camera, and render-setting
 variants without duplicating scene content.
 
-- Current release: **0.6.2 (render-profile controls update)**
+- Current release: **0.7.0 (Take Manager workflow overhaul)**
 - Persistent schema: **2**
 - Supported Blender versions: **4.0+**
 - Verified Blender versions: **5.1.2 and 5.2.0**
@@ -51,11 +51,11 @@ applied non-Main take. Supported edits are grouped into atomic override
 batches, Main baselines are seeded automatically, and recording fails closed
 on invalid or unsupported changes.
 
-Version 0.6.1 added an inherited render-profile editor directly to Take Manager.
-Main/current settings are the default, while each child can independently
-override engine/sampling, resolution, output/format, transparency, or color
-management. Version 0.6.2 adds the native Cycles render-denoiser selector and
-Transparent Glass checkbox to those inherited groups.
+Version 0.6.1 added inherited per-take render profiles, and 0.6.2 added native
+Cycles denoiser and Transparent Glass controls. Version 0.7.0 reorganizes the
+workflow around Master Render Settings, one highlighted-parent **Add Take**
+action, recursive branch duplication, row-level camera/render controls, a
+read-only render queue with explicit preflight, and consolidated change capture.
 
 Phase 7 is reserved for later exchange and workflow features such as JSON
 import/export, ordering improvements, and opt-in take previews.

@@ -1,14 +1,15 @@
-# Blender Take System — Phases 1–6
+# Blender Take System — Version 0.7.0
 
 This package is an installable Blender 4.0+ addon implementing the persistent
 take data model, manual override capture/resolve/apply engine, and dockable Take
-Manager. Version `0.6.2` includes an inherited render-profile editor directly in
-each applied take. Main/current settings remain the default; a child can
-independently override engine/sampling, resolution, output/format, film
-transparency, or color management. Cycles profiles include a render-denoiser
-selector and Transparent Glass. Version 0.6.0's automatic recording and the
-Phase 5 camera, batch controls, and transactional still rendering remain fully
-supported.
+Manager. Version `0.7.0` reorganizes the interface around a clear inherited
+Master Render Settings panel and a compact Take Manager. One **Add Take** action
+creates beneath the highlighted row, duplicating a take copies its complete
+descendant branch, and every row exposes deliberate camera, render-profile, and
+batch-inclusion controls. Change capture lives with the hierarchy, while the
+read-only Render Queue remains collapsed until needed. The inherited render
+profiles, automatic recording, camera controls, and transactional still
+rendering from versions 0.6.x remain fully supported.
 
 Phase 5 retains v0.4.2's fast per-View-Layer collection enabled-state tracking:
 dirty-datablock indexes, direct cached LayerCollection readers, event-triggered
@@ -18,7 +19,7 @@ depths, sibling isolation, and atomic hierarchy resolution.
 
 ## Install
 
-Install `blender_take_system_v0_6_2.zip` with:
+Install `blender_take_system_v0_7_0.zip` with:
 
 1. **Edit → Preferences → Add-ons → Install from Disk**
 2. Select the ZIP.
@@ -32,7 +33,7 @@ initialize it lazily when displayed or when they receive a relevant
 dependency-graph update.
 
 Opening v0.4.x take data upgrades its schema in place without replacing existing
-takes or overrides. Version 0.6.2 keeps persistent schema 2; render profiles
+takes or overrides. Version 0.7.0 keeps persistent schema 2; render profiles
 remain ordinary override records and automatic-record
 snapshots and status are runtime-only, while the resulting ordinary overrides
 save in the `.blend`. The batch-output field starts blank and **Include in
@@ -59,9 +60,15 @@ same dockable-area behavior while remaining an installable Python addon.
 
 The list has separate **selected** and **applied** states. Clicking a row only
 selects the take for inspection and hierarchy commands; it deliberately does
-not change scene values. Use the row's apply control or **Apply Selected Take**
-to apply it as one undoable operation. The manager shows both states so
-inspection cannot silently switch the scene.
+not change scene values. Use the radio control at the beginning of a row to
+apply it as one undoable operation. The manager shows both states so inspection
+cannot silently switch the scene.
+
+**Add Take** creates a child beneath the highlighted row. Highlight Main to add
+a top-level variant, or highlight any other take to extend that branch.
+**Duplicate** copies the highlighted take and its complete descendant subtree,
+assigning fresh take and override identities while preserving internal parent
+relationships. Delete and Reparent operate on the highlighted non-Main take.
 
 ### Phase 4 inheritance behavior
 
@@ -90,27 +97,26 @@ extend an orphaned or cyclic branch.
 
 ### Camera and inherited render profiles
 
-Expand **Selected Take Camera & Render Settings** below Take Manager. Camera
-and profile controls are enabled for the applied take; selecting a different
-row for inspection is not enough. The output icon on each applied take row opens
-the same render-profile editor.
+Use the camera or gear control on a take row. If the take is not applied, the
+add-on first confirms that opening its settings will apply it and change the
+live scene. The actual settings dialog opens only after that deliberate apply.
 
-Press **Configure Camera...**, choose a Camera object in the dialog, and
-confirm. The camera is stored as a normal `Scene.camera` override, so it uses
+Choose a Camera object in the camera dialog and confirm. The camera is stored
+as a normal `Scene.camera` override, so it uses
 the same Main-to-leaf resolution as every other property. A child without a
-direct camera inherits its nearest ancestor's camera. **Inherit** removes the
-direct record and reapplies the resolved parent value. Clearing the dialog's
-Camera field stores `None`, which is useful for a non-rendering variant, but a
-take without a valid Camera object cannot enter the render queue.
+direct camera inherits its nearest ancestor's camera. **Inherit from Parent**
+removes the direct record and reapplies the resolved parent value. Choosing
+**None** stores a deliberate empty camera, which is useful for a non-rendering
+variant, but a take without a valid Camera object cannot enter the render queue.
 
 The panel displays both the resolved camera and which take supplies it. The
 `camera_override` field on each take is convenience UI metadata; the ordinary,
 auditable `Scene.camera` override record remains authoritative for apply,
 inheritance, save/reload, and rendering.
 
-Press **Edit Render Profile...**. Main displays every group as the inherited
-default profile. On a child, all groups initially inherit; enable only the
-groups that should be direct on that take. The dialog uses Blender's native
+Use the row's gear control to edit its render profile. Main displays every group
+as the inherited default profile. On a child, all groups initially inherit;
+enable only the groups that should be direct on that take. The dialog uses Blender's native
 render controls, so its enum choices and engine-specific ranges remain valid.
 Pressing Apply stores the enabled groups atomically and removes direct records
 for groups switched back off. Cancelling restores the exact pre-dialog live
@@ -135,7 +141,7 @@ values become the child records. Existing Main records are never replaced by a
 child edit. **Inherit All Render Groups** removes every direct render-profile
 record and clears the take's batch-output override. A legacy non-empty Output
 Override is recognized as a direct Output group when the file is opened in
-v0.6.2.
+version 0.7.0.
 
 The portable core preset feature-detects and captures:
 
@@ -158,7 +164,7 @@ render settings remain inherited and visible in the override inspector.
 
 ### Transactional batch still rendering
 
-Expand **Batch Render Takes**. The panel is a hierarchy-ordered queue: every
+Expand **Render Queue**. The panel is a hierarchy-ordered queue: every
 take shows its inclusion toggle, resolved camera, image format and resolution,
 final file destination, optional **Output Override**, and current readiness.
 Use **Include All** or **Include None** for bulk setup. Excluded takes remain
@@ -348,32 +354,32 @@ validated.
 
 ## Manual workflow
 
-1. In **Take Manager**, add a top-level take or add a child below the selected
-   take. The new take is selected and applied.
+1. In **Take Manager**, highlight the intended parent and press **Add Take**.
+   Highlight Main for a top-level variant. The new take is selected and applied.
 2. Before changing a property for the first time, right-click its UI control and
    choose **Add/Update Take Override**. This stores the inherited value on the
    child and creates the required Main baseline.
 3. Change the property.
 4. Right-click it again and choose **Add/Update Take Override** to store the
    child value.
-5. Select another row in the manager and use its apply control, or press **F3**
-   and run **Go to Take**.
+5. Highlight another row for inspection, then use its radio control to apply it,
+   or press **F3** and run **Go to Take**.
 6. Expand the selected take's override inspector to audit or remove its direct
    overrides.
-7. Use the manager toolbar to duplicate, delete, or reparent non-Main takes.
-   Deleting a take adopts its direct children into the deleted take's parent.
-8. For a quicker workflow, make a supported change on the applied child and
-   press **Apply Most Recent Action as Overrides** instead of manually arming
-   and recapturing each changed property.
+7. Use the manager toolbar to duplicate a complete branch, delete a take, or
+   reparent non-Main takes. Deleting a take adopts its direct children into the
+   deleted take's parent.
+8. For a quicker workflow, expand **Capture Changes**, make a supported change
+   on the applied child, and press **Capture Recent Change** instead of manually
+   arming and recapturing each changed property.
 9. For collection variants, expose the Outliner's enabled-state restriction
    column, then use the same right-click workflow on its checkbox. Remember that
    this state belongs to the current View Layer, not globally to the Collection.
-10. For a take-specific camera, keep that take applied, press **Configure
-    Camera...** in **Selected Take Camera & Render Settings**, and choose the
-    Camera object in the dialog.
-11. Press the applied row's output icon or **Edit Render Profile...**, enable
-    only the render groups that differ on that take, edit them, and Apply.
-12. In **Batch Render Takes**, set each take's queue toggle and optional
+10. For a take-specific camera, press its row camera icon, confirm the live-scene
+    apply if needed, and choose the Camera object in the dialog.
+11. Press the row gear icon, enable only the render groups that differ on that
+    take, edit them, and Apply.
+12. In **Render Queue**, set each take's queue toggle and optional
     **Output Override**. Confirm the resolved camera, final file, and **Ready**
     status beside every included take.
 13. Save the `.blend` when using `//` paths. Optionally press **Preflight N
@@ -423,7 +429,7 @@ Object / Cube / ["finish_code"]
 Right-click capture generates Blender-safe paths automatically, including
 escaped node and modifier names.
 
-## Supported through v0.6.2
+## Supported through v0.7.0
 
 - Main-rooted, UUID-linked arbitrary take hierarchies
 - Stable UUID snapshots across Blender CollectionProperty growth and
@@ -457,7 +463,12 @@ escaped node and modifier names.
 - Transactional restoration of take-written live values, dependent render
   settings, output path, and applied/selected Take Manager identity on success
   or failure
-- Add-top-level, add-child, duplicate, delete, and cycle-safe reparent commands
+- Highlighted-parent Add Take, recursive branch duplication, delete, and
+  cycle-safe reparent commands
+- Per-row camera and render-profile editors with explicit confirmation before
+  applying a different take to the live scene
+- Master render settings separated from per-take overrides
+- Automatic recording and recent-action capture consolidated in Take Manager
 - Direct per-take override inspection and removal
 - Atomic capture of the most recent supported property action, with automatic
   Main-baseline seeding
@@ -568,7 +579,7 @@ bpy.ops.take_system.render_included_takes()
   are not included.
 
 JSON exchange and drag-and-drop are not included. Take thumbnails/previews are
-deliberately deferred as a stretch goal; version 0.6.2 performs no preview
+deliberately deferred as a stretch goal; version 0.7.0 performs no preview
 generation or background thumbnail maintenance.
 
 The example script
