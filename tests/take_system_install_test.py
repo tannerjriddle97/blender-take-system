@@ -1,5 +1,6 @@
 """Install/enable/disable smoke test for the packaged Take System ZIP."""
 
+import ast
 import importlib
 import sys
 from pathlib import Path
@@ -8,7 +9,33 @@ import bpy
 
 
 WORKSPACE = Path(__file__).resolve().parents[1]
-ZIP_PATH = WORKSPACE / "dist" / "blender_take_system_v0_7_0.zip"
+
+
+def _declared_version():
+    """Read bl_info['version'] without importing bpy-dependent add-on code."""
+
+    source = (WORKSPACE / "blender_take_system" / "__init__.py").read_text(
+        encoding="utf-8"
+    )
+    for node in ast.parse(source).body:
+        if not isinstance(node, ast.Assign):
+            continue
+        if any(
+            isinstance(target, ast.Name) and target.id == "bl_info"
+            for target in node.targets
+        ):
+            return tuple(ast.literal_eval(node.value)["version"])
+    raise AssertionError("bl_info is not a literal assignment in __init__.py")
+
+
+# Derived rather than hardcoded: the ZIP name, the build script, and bl_info
+# must never disagree about which version is under test.
+DECLARED_VERSION = _declared_version()
+ZIP_PATH = (
+    WORKSPACE
+    / "dist"
+    / ("blender_take_system_v%d_%d_%d.zip" % DECLARED_VERSION)
+)
 
 
 def require(condition, message):
@@ -49,8 +76,14 @@ require(
     "Installed add-on did not bootstrap Main",
 )
 
-require(module.bl_info["version"] == (0, 7, 0), "Installed version mismatch")
-require(module.bl_info["blender"] == (4, 0, 0), "Minimum version mismatch")
+require(
+    module.bl_info["version"] == DECLARED_VERSION,
+    f"Installed version {module.bl_info['version']} != declared {DECLARED_VERSION}",
+)
+require(
+    module.bl_info["blender"] == (5, 0, 0),
+    f"Minimum version mismatch: {module.bl_info['blender']}",
+)
 
 release_types = (
     module.ui.TS_UL_takes,

@@ -2,15 +2,18 @@
 
 bl_info = {
     "name": "Take System",
-    "author": "OpenAI",
-    "version": (0, 7, 0),
-    "blender": (4, 0, 0),
+    "author": "Tanner Riddle",
+    "version": (0, 7, 1),
+    # 5.0 is the honest floor: model.py registers a PATH_SUPPORTS_BLEND_RELATIVE
+    # property option that does not exist in Blender 4.0, so the previous
+    # (4, 0, 0) claim could never have registered there.
+    "blender": (5, 0, 0),
     "location": "Properties > Scene > Take Manager",
     "description": (
         "Hierarchical takes with render profiles, recording, and batch rendering"
     ),
     "category": "Scene",
-    "doc_url": "",
+    "doc_url": "https://github.com/tannerjriddle97/blender-take-system",
 }
 
 import bpy
@@ -143,6 +146,9 @@ def _take_system_load_post(_unused):
     recent.clear_all()
     recording.clear_runtime()
     engine.clear_runtime_state()
+    # Enum caches are keyed by scene pointer, which the new file may reuse.
+    operators.clear_runtime_caches()
+    _BOOTSTRAP_WARNED_SCENES.clear()
     ready_scene_pointers = set()
     for scene in bpy.data.scenes:
         recording.reset_after_load(scene)
@@ -214,6 +220,13 @@ def _bootstrap_scenes_timer():
         return 0.1
     recent.prune_runtime_state(scenes)
     recording.prune_runtime_state(scenes)
+    engine.prune_runtime_state(scenes)
+    if _BOOTSTRAP_WARNED_SCENES:
+        # Keyed by scene pointer, which Blender reuses after a scene is freed.
+        # Drop entries for scenes that no longer exist so a later scene at the
+        # same address is not silently denied its one warning.
+        live_pointers = {_scene_pointer(scene) for scene in scenes}
+        _BOOTSTRAP_WARNED_SCENES.intersection_update(live_pointers)
     ready_scene_pointers = set()
     for scene in scenes:
         bootstrapped = _safe_bootstrap_scene(scene, force=False)

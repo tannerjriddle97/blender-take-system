@@ -97,7 +97,7 @@ class RecordingStatus:
 
 
 def _scene_uid(scene):
-    return recent._scene_uid(scene)
+    return recent.scene_uid(scene)
 
 
 def _safe_takes(scene):
@@ -110,11 +110,16 @@ def _safe_takes(scene):
 def _set_recording_flags(scene, take_uuid=""):
     for take in _safe_takes(scene):
         try:
-            take.is_recording = bool(
+            wanted = bool(
                 take_uuid
                 and take.uuid == take_uuid
                 and not take.is_main
             )
+            # The idle timer reconciles these flags several times per second.
+            # Compare before assigning so a steady state performs no RNA
+            # writes at all, matching engine._sync_camera_metadata.
+            if bool(take.is_recording) != wanted:
+                take.is_recording = wanted
         except (AttributeError, ReferenceError, RuntimeError):
             continue
 

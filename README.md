@@ -5,10 +5,10 @@ Take Manager. It stores property overrides in a Main-rooted hierarchy so one
 scene can hold material, transform, visibility, camera, and render-setting
 variants without duplicating scene content.
 
-- Current release: **0.7.0 (Take Manager workflow overhaul)**
+- Current release: **0.7.1 (audit cleanup)**
 - Persistent schema: **2**
-- Supported Blender versions: **4.0+**
-- Verified Blender versions: **5.1.2 and 5.2.0**
+- Supported Blender versions: **5.0+**
+- Verified Blender versions: **5.0.1, 5.1.2, and 5.2.0**
 
 ## Documentation
 

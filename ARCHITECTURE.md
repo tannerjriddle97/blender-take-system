@@ -177,7 +177,8 @@ Panels are deliberately progressive:
 
 - Master Render Settings: global baseline configuration/action.
 - Take Manager: hierarchy, selected/applied disclosure, common actions,
-  selected-take settings, and Capture Changes.
+  Inherit All Render Groups, and an inline Capture Changes box. Per-take
+  camera and render settings open from the hierarchy row icons.
 - Render Queue: collapsed planning, bulk inclusion, explicit preflight/review.
 - Advanced Overrides: collapsed direct-record inspection/removal.
 
@@ -232,5 +233,5 @@ tests first freeze the affected behavior and the change has a concrete payoff.
 - Recent-action capture cannot support every Blender control.
 - Root LayerCollection exclusion is unsupported.
 - Batch rendering is still-image-only.
-- Blender 4.x remains declared but not executed in the current test matrix.
+- Blender 5.0 is the declared floor and is executed in the test matrix.
 - No license has been selected.

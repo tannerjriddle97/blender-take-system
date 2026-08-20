@@ -7,7 +7,14 @@ $ErrorActionPreference = "Stop"
 $workspace = (Resolve-Path -LiteralPath (Join-Path $PSScriptRoot "..")).Path
 $sourceRoot = Join-Path $workspace "blender_take_system"
 if (-not $OutputPath) {
-    $OutputPath = Join-Path $workspace "dist\blender_take_system_v0_7_0.zip"
+    # Derive the archive name from bl_info so the build, the install test, and
+    # the add-on can never disagree about which version is being packaged.
+    $initSource = Get-Content -LiteralPath (Join-Path $sourceRoot "__init__.py") -Raw
+    if ($initSource -notmatch '"version"\s*:\s*\(\s*(\d+)\s*,\s*(\d+)\s*,\s*(\d+)\s*\)') {
+        throw "Could not read bl_info['version'] from blender_take_system\__init__.py"
+    }
+    $versionSlug = "{0}_{1}_{2}" -f $Matches[1], $Matches[2], $Matches[3]
+    $OutputPath = Join-Path $workspace "dist\blender_take_system_v$versionSlug.zip"
 }
 elseif (-not [System.IO.Path]::IsPathRooted($OutputPath)) {
     $OutputPath = Join-Path $workspace $OutputPath

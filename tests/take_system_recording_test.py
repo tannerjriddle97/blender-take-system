@@ -447,6 +447,39 @@ try:
         "Load lifecycle retained recording or lost message-bus subscriptions",
     )
 
+    # The recording timer reconciles record flags several times per second for
+    # every scene. With no recorder armed that reconciliation must be a pure
+    # read: v0.7.0 rewrote is_recording on every take on every tick, which came
+    # to 60 RNA writes/second on a six-take scene sitting completely idle.
+    idle_scene = bpy.context.scene
+    engine.apply_take(idle_scene, main_uuid, strict=True)
+    recording.stop(idle_scene)
+    idle_writes = []
+    real_set_flags = recording._set_recording_flags
+
+    def counting_set_flags(target_scene, take_uuid=""):
+        takes = recording._safe_takes(target_scene)
+        before = [bool(take.is_recording) for take in takes]
+        real_set_flags(target_scene, take_uuid)
+        after = [bool(take.is_recording) for take in takes]
+        idle_writes.extend(
+            index
+            for index, (was, now) in enumerate(zip(before, after))
+            if was != now
+        )
+
+    recording._set_recording_flags = counting_set_flags
+    try:
+        for tick_index in range(10):
+            recording.tick([idle_scene], now=100.0 + tick_index)
+    finally:
+        recording._set_recording_flags = real_set_flags
+    require(
+        not idle_writes,
+        f"Idle recording ticks changed {len(idle_writes)} record flag(s); "
+        "the steady state must perform no RNA writes",
+    )
+
     blender_take_system.unregister()
     registered = False
     require(
@@ -483,6 +516,7 @@ try:
             "msgbus_fallback": 1,
             "failure_stop": 1,
             "lifecycle_stops": 2,
+            "idle_tick_writes": 0,
         },
     )
 finally:

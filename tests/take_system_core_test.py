@@ -914,6 +914,43 @@ try:
         "Capture operator is not undoable",
     )
 
+    # store_override_value routes INT/BOOL components of a COLOR-subtype array
+    # to the integer/boolean vectors and writes no float payload. The COLOR
+    # decode branch must honour that, or the value silently round-trips to
+    # zeros. No Blender RNA property currently has this shape, so only a
+    # direct test keeps the two halves in agreement.
+    class _IntColorProperty:
+        type = "INT"
+        subtype = "COLOR"
+        is_array = True
+        is_readonly = False
+
+    class _BoolColorProperty:
+        type = "BOOLEAN"
+        subtype = "COLOR"
+        is_array = True
+        is_readonly = False
+
+    component_main = engine.ensure_main_take(scene)
+    for rna_property, value in (
+        (_IntColorProperty(), (10, 20, 30)),
+        (_BoolColorProperty(), (True, False, True)),
+        (None, (0.25, 0.5, 0.75)),
+    ):
+        component_override = component_main.overrides.add()
+        component_override.uuid = engine.new_uuid()
+        engine.store_override_value(component_override, value, rna_property)
+        decoded = engine.decoded_override_value(component_override)
+        require(
+            tuple(decoded) == tuple(value)
+            and all(
+                type(actual) is type(wanted)
+                for actual, wanted in zip(decoded, value)
+            ),
+            f"Array override did not round-trip exactly: {value} -> {decoded}",
+        )
+        component_main.overrides.remove(len(component_main.overrides) - 1)
+
     print(
         "TAKE_SYSTEM_CORE_OK",
         {

@@ -366,6 +366,61 @@ try:
         operators.TS_OT_edit_render_profile.is_registered,
         "Render-profile editor operator is not registered",
     )
+
+    # The core path list is derived from the group table so the two cannot
+    # drift. Order is load-bearing: _mandatory_batch_snapshots restores engine,
+    # then format, then colour depth, in exactly this capture order.
+    grouped_paths = tuple(
+        data_path
+        for group_identifier in engine.RENDER_PROFILE_GROUPS
+        for data_path in engine._RENDER_SETTING_GROUP_PATHS[group_identifier]
+    )
+    require(
+        engine._CORE_RENDER_SETTING_PATHS == grouped_paths,
+        "Core render paths no longer match the grouped table in order",
+    )
+    require(
+        len(set(grouped_paths)) == len(grouped_paths),
+        "The grouped render-path table contains duplicates",
+    )
+    for data_path in grouped_paths:
+        require(
+            engine.is_render_setting_path(data_path),
+            f"Grouped render path is not recognised: {data_path}",
+        )
+        require(
+            engine.render_setting_group_for_path(data_path) is not None,
+            f"Grouped render path resolves to no group: {data_path}",
+        )
+    for engine_paths in engine._ENGINE_RENDER_SETTING_PATHS.values():
+        for data_path in engine_paths:
+            require(
+                engine.is_render_setting_path(data_path)
+                and engine.render_setting_group_for_path(data_path)
+                == engine.RENDER_GROUP_ENGINE_SAMPLING,
+                f"Engine-specific path lost its group: {data_path}",
+            )
+    for engine_paths in engine._ENGINE_TRANSPARENCY_SETTING_PATHS.values():
+        for data_path in engine_paths:
+            require(
+                engine.is_render_setting_path(data_path)
+                and engine.render_setting_group_for_path(data_path)
+                == engine.RENDER_GROUP_TRANSPARENCY,
+                f"Engine transparency path lost its group: {data_path}",
+            )
+    require(
+        not engine.is_render_setting_path("render.not_a_real_setting")
+        and engine.render_setting_group_for_path("render.not_a_real_setting")
+        is None,
+        "An unknown path was treated as a render setting",
+    )
+    require(
+        set(engine.RENDER_PROFILE_GROUP_LABELS) == set(
+            engine.RENDER_PROFILE_GROUPS
+        ),
+        "Render-profile group labels do not cover every group",
+    )
+
     print(
         "TAKE_SYSTEM_RENDER_PROFILE_OK",
         {

@@ -7,6 +7,19 @@ v0.7.0 at `9f39e44`. The Phase A-F material below is retained as design
 rationale and acceptance evidence, not pending work. Current agents should read
 `AGENTS.md`, `AI_CONTEXT.md`, and `ARCHITECTURE.md` first.
 
+> **Correction (v0.7.1).** Two panels this document specifies —
+> `TS_PT_take_scene_settings` ("Selected Take Settings") and
+> `TS_PT_take_capture_changes` ("Capture Changes") — were written but never
+> added to `ui.CLASSES`, so they never registered in the shipped v0.7.0
+> add-on. v0.7.1 deleted them, moved the one control that had no other route
+> (**Inherit All Render Groups**) into Take Manager, and added an AST guard so
+> a declared-but-unregistered UI class fails the documentation check. Read the
+> sections below as the intended design, not as a description of the shipped
+> UI; `AI_CONTEXT.md` holds the current information architecture.
+>
+> Release facts recorded in this document describe v0.7.0 and are left as the
+> historical record.
+
 ## Suggested first message in the next chat
 
 > Continue the released v0.7.0 Blender Take System. Treat this document as the

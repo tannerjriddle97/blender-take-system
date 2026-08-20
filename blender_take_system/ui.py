@@ -52,46 +52,28 @@ def _override_value_text(override):
         return f"<unreadable: {exc}>"
 
 
+_OVERVIEW_PATHS = {
+    "engine": "render.engine",
+    "resolution_x": "render.resolution_x",
+    "resolution_y": "render.resolution_y",
+    "resolution_percentage": "render.resolution_percentage",
+    "file_format": "render.image_settings.file_format",
+    "filepath": "render.filepath",
+}
+
+
 def _render_profile_overview(scene, take):
     """Return a compact, read-only overview of one resolved render profile."""
 
+    values = engine.resolved_scene_values(
+        scene,
+        take.uuid,
+        tuple(_OVERVIEW_PATHS.values()),
+        repair=False,
+    )
     return {
-        "engine": engine.resolved_scene_value(
-            scene,
-            take.uuid,
-            "render.engine",
-            repair=False,
-        ),
-        "resolution_x": engine.resolved_scene_value(
-            scene,
-            take.uuid,
-            "render.resolution_x",
-            repair=False,
-        ),
-        "resolution_y": engine.resolved_scene_value(
-            scene,
-            take.uuid,
-            "render.resolution_y",
-            repair=False,
-        ),
-        "resolution_percentage": engine.resolved_scene_value(
-            scene,
-            take.uuid,
-            "render.resolution_percentage",
-            repair=False,
-        ),
-        "file_format": engine.resolved_scene_value(
-            scene,
-            take.uuid,
-            "render.image_settings.file_format",
-            repair=False,
-        ),
-        "filepath": engine.resolved_scene_value(
-            scene,
-            take.uuid,
-            "render.filepath",
-            repair=False,
-        ),
+        name: values[data_path]
+        for name, data_path in _OVERVIEW_PATHS.items()
     }
 
 
@@ -178,12 +160,17 @@ class TS_UL_takes(bpy.types.UIList):
     def filter_items(self, context, data, propname):
         items = getattr(data, propname)
         flags = [self.bitflag_filter_item] * len(items)
+        self._row_cache = {}
         if not items:
             return flags, []
         try:
             rows = engine.take_hierarchy_rows(context.scene)
         except (engine.TakeSystemError, AttributeError, ReferenceError):
             return flags, []
+        # Blender runs filter_items once per redraw, immediately before the
+        # draw_item pass. Resolving the tree here keeps one rebuild per redraw
+        # instead of one per visible row.
+        self._row_cache = {row.take.uuid: row for row in rows}
         new_order = list(range(len(items)))
         for display_index, hierarchy_row in enumerate(rows):
             if hierarchy_row.collection_index < len(new_order):
@@ -205,7 +192,13 @@ class TS_UL_takes(bpy.types.UIList):
         del data, icon, active_data, active_propname, index, flt_flag
         scene = context.scene
         state = scene.take_system
-        hierarchy_row = _take_row(scene, item.uuid)
+        # filter_items caches the resolved tree immediately before this pass.
+        # Fall back per row, not all-or-nothing: a missing or partial cache
+        # must not silently flatten the hierarchy indentation to depth 0.
+        cache = getattr(self, "_row_cache", None)
+        hierarchy_row = cache.get(item.uuid) if cache else None
+        if hierarchy_row is None:
+            hierarchy_row = _take_row(scene, item.uuid)
         depth = hierarchy_row.depth if hierarchy_row is not None else 0
         issue = hierarchy_row.issue if hierarchy_row is not None else ""
 
@@ -476,274 +469,36 @@ class TS_PT_take_manager(bpy.types.Panel):
             delete_operator.take_uuid = selected.uuid
             reparent_operator.take_uuid = selected.uuid
 
-        _draw_capture_controls(layout, scene, selected)
-
-
-class TS_PT_take_scene_settings(bpy.types.Panel):
-    """Camera and render-setting controls for the selected take."""
-
-    bl_idname = "SCENE_PT_take_scene_settings"
-    bl_label = "Selected Take Settings"
-    bl_space_type = "PROPERTIES"
-    bl_region_type = "WINDOW"
-    bl_context = "scene"
-    bl_order = 91
-    bl_options = {"DEFAULT_CLOSED"}
-
-    @classmethod
-    def poll(cls, context):
-        scene = getattr(context, "scene", None)
-        return (
-            scene is not None
-            and hasattr(scene, "take_system")
-            and engine.selected_take(scene) is not None
+        # Unchecking every group in the render dialog leaves the take's
+        # batch-output override in place, so this remains a distinct action.
+        inherit_row = layout.row(align=True)
+        inherit_row.enabled = editable and engine.take_has_render_settings(
+            scene,
+            selected,
         )
-
-    def draw(self, context):
-        layout = self.layout
-        scene = context.scene
-        state = scene.take_system
-        selected = engine.selected_take(scene)
-        if selected is None:
-            layout.label(text="No take selected", icon="INFO")
-            return
-
-        is_applied = selected.uuid == state.active_take_uuid
-        identity = layout.box()
-        if selected.is_main:
-            identity.label(text="Main (root take)", icon="HOME")
-            identity.label(
-                text="Master render settings are in the panel above.",
-                icon="INFO",
-            )
-        else:
-            identity.prop(selected, "name", text="Name")
-            parent = engine.find_take(scene, selected.parent_uuid)
-            identity.label(
-                text=(
-                    f"Parent: {parent.name}"
-                    if parent is not None
-                    else "Parent: <missing>"
-                ),
-                icon="CON_CHILDOF",
-            )
-        hierarchy_row = _take_row(scene, selected.uuid)
-        if hierarchy_row is not None and hierarchy_row.issue:
-            identity.label(text=hierarchy_row.issue, icon="ERROR")
-        identity.label(
-            text=f"Direct overrides: {len(selected.overrides)}",
-            icon="DECORATE",
-        )
-        if not is_applied:
-            apply_row = layout.row()
-            apply_row.scale_y = 1.2
-            apply_row.operator(
-                "take_system.apply_selected_take",
-                text="Apply This Take to Edit Its Settings",
-                icon="PLAY",
-            )
-
-        direct_camera = engine.direct_camera_override(scene, selected)
-        camera_box = layout.box()
-        camera_box.label(text="Take Camera", icon="CAMERA_DATA")
-        try:
-            camera, source_uuid = engine.resolved_camera(
-                scene,
-                selected.uuid,
-                repair=False,
-            )
-            source = engine.find_take(scene, source_uuid)
-            camera_box.label(
-                text=(
-                    f"Resolved: {camera.name}"
-                    if camera is not None
-                    else "Resolved: None"
-                ),
-                icon="CAMERA_DATA" if camera is not None else "ERROR",
-            )
-            if direct_camera is not None:
-                ownership = "Direct on this take"
-            elif source is not None:
-                ownership = f"Inherited from {source.name}"
-            else:
-                ownership = "Using the live scene camera"
-            camera_box.label(text=ownership, icon="CON_CHILDOF")
-        except (
-            engine.TakeSystemError,
-            AttributeError,
-            ReferenceError,
-        ) as exc:
-            camera_box.label(text=f"Camera error: {exc}", icon="ERROR")
-
-        camera_controls = camera_box.column(align=True)
-        camera_controls.enabled = is_applied
-        camera_row = camera_controls.row(align=True)
-        set_camera = camera_row.operator(
-            "take_system.configure_take_camera",
-            text="Configure Camera...",
-            icon="CAMERA_DATA",
-        )
-        set_camera.take_uuid = selected.uuid
-        clear_slot = camera_row.row(align=True)
-        clear_slot.enabled = direct_camera is not None
-        clear_camera = clear_slot.operator(
-            "take_system.clear_take_camera",
-            text="Inherit",
-            icon="X",
-        )
-        clear_camera.take_uuid = selected.uuid
-
-        render_box = layout.box()
-        render_box.label(
-            text=(
-                "Master Render Settings"
-                if selected.is_main
-                else "Render Exceptions"
-            ),
-            icon="OUTPUT",
-        )
-        try:
-            overview = _render_profile_overview(scene, selected)
-            _draw_render_profile_overview(render_box, overview)
-        except (
-            engine.TakeSystemError,
-            AttributeError,
-            ReferenceError,
-        ) as exc:
-            render_box.label(text=f"Preset error: {exc}", icon="ERROR")
-
-        has_render_settings = engine.take_has_render_settings(scene, selected)
-        direct_groups = engine.direct_render_profile_groups(scene, selected)
-        render_controls = render_box.column(align=True)
-        render_controls.enabled = is_applied
-        edit_profile = render_controls.operator(
-            "take_system.edit_render_profile",
-            text=(
-                "Edit Master Render Settings..."
-                if selected.is_main
-                else "Edit Take Render Settings..."
-            ),
-            icon="OUTPUT",
-        )
-        edit_profile.take_uuid = selected.uuid
-        clear_render_slot = render_controls.row(align=True)
-        clear_render_slot.enabled = has_render_settings and not selected.is_main
-        clear_render = clear_render_slot.operator(
+        inherit_render = inherit_row.operator(
             "take_system.clear_render_settings",
             text="Inherit All Render Groups",
             icon="X",
         )
-        clear_render.take_uuid = selected.uuid
-        if selected.is_main:
-            render_box.label(
-                text="Main supplies the inherited default profile.",
-                icon="HOME",
-            )
-        elif direct_groups:
-            group_labels = ", ".join(
-                engine.RENDER_PROFILE_GROUP_LABELS[group_identifier]
-                for group_identifier in engine.RENDER_PROFILE_GROUPS
-                if group_identifier in direct_groups
-            )
-            render_box.label(
-                text=f"Direct groups: {group_labels}",
-                icon="DECORATE_KEYFRAME",
-            )
-        else:
-            render_box.label(
-                text="All render groups inherit from Main/parent.",
-                icon="CON_CHILDOF",
-            )
-        if not is_applied:
-            layout.label(
-                text="Settings are read-only until this take is applied.",
-                icon="INFO",
-            )
-
-
-class TS_PT_take_capture_changes(bpy.types.Panel):
-    """Automatic and recent-action capture, separate from take browsing."""
-
-    bl_idname = "SCENE_PT_take_capture_changes"
-    bl_label = "Capture Changes"
-    bl_space_type = "PROPERTIES"
-    bl_region_type = "WINDOW"
-    bl_context = "scene"
-    bl_order = 92
-    bl_options = {"DEFAULT_CLOSED"}
-
-    @classmethod
-    def poll(cls, context):
-        scene = getattr(context, "scene", None)
-        return (
-            scene is not None
-            and hasattr(scene, "take_system")
-            and bool(scene.take_system.takes)
-        )
-
-    def draw(self, context):
-        layout = self.layout
-        scene = context.scene
-        state = scene.take_system
-        selected = engine.selected_take(scene)
-
-        recording_box = layout.box()
-        recording_box.label(
-            text=recording.recording_status_text(scene),
-            icon="REC",
-        )
-        recording_row = recording_box.row(align=True)
-        recording_eligible = (
-            selected is not None
-            and not selected.is_main
-            and selected.uuid == state.active_take_uuid
-        )
-        recording_row.enabled = recording_eligible
-        toggle_recording = recording_row.operator(
-            "take_system.toggle_recording",
-            text=(
-                "Stop Recording"
-                if selected is not None and selected.is_recording
-                else "Start Recording"
-            ),
-            icon="REC",
-            depress=bool(selected is not None and selected.is_recording),
-        )
         if selected is not None:
-            toggle_recording.take_uuid = selected.uuid
-        flush_row = recording_row.row(align=True)
-        flush_row.enabled = recording.active_take(scene) is not None
-        flush_row.operator(
-            "take_system.flush_recording",
-            text="Commit Pending",
-            icon="CHECKMARK",
-        )
-        if not recording_eligible:
-            recording_box.label(
-                text="Apply a non-Main take before recording it.",
-                icon="INFO",
+            inherit_render.take_uuid = selected.uuid
+            direct_groups = engine.direct_render_profile_groups(
+                scene,
+                selected,
             )
+            if direct_groups and not selected.is_main:
+                layout.label(
+                    text="Direct groups: "
+                    + ", ".join(
+                        engine.RENDER_PROFILE_GROUP_LABELS[group_identifier]
+                        for group_identifier in engine.RENDER_PROFILE_GROUPS
+                        if group_identifier in direct_groups
+                    ),
+                    icon="DECORATE_KEYFRAME",
+                )
 
-        recent_box = layout.box()
-        recent_box.label(
-            text=f"Recent: {recent.action_summary(scene)}",
-            icon="RECOVER_LAST",
-        )
-        recent_row = recent_box.row()
-        recent_row.enabled = (
-            recording_eligible and recording.active_take(scene) is None
-        )
-        recent_row.scale_y = 1.15
-        recent_row.operator(
-            "take_system.capture_recent_action",
-            text="Capture Most Recent Action",
-            icon="DECORATE_OVERRIDE",
-        )
-        if recording.active_take(scene) is not None:
-            recent_box.label(
-                text="Automatic recording will capture supported changes.",
-                icon="INFO",
-            )
+        _draw_capture_controls(layout, scene, selected)
 
 
 class TS_PT_take_batch_render(bpy.types.Panel):

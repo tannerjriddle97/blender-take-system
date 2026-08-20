@@ -7,7 +7,8 @@ syntax checks are not adequate validation.
 ## Environment
 
 - Windows PowerShell scripts are the canonical runners.
-- Blender 4.0+ is declared; Blender 5.1.2 and 5.2.0 have been exercised.
+- Blender 5.0+ is declared; Blender 5.0.1, 5.1.2, and 5.2.0 have been
+  exercised.
 - The runners select the newest Blender under
   `C:\Program Files\Blender Foundation` or accept `-BlenderPath`.
 - Generated state lives under `.take_system_test/`; release ZIPs live under

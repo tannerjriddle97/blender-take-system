@@ -22,17 +22,17 @@ history. User-visible changes also update `CHANGELOG.md`.
 ```text
 project=Blender Take System
 repo=https://github.com/tannerjriddle97/blender-take-system
-release=v0.7.0
-release_commit=9f39e44b7478e917005a735fddb5e4f8616e1d7c
-addon_version=(0,7,0)
+release=v0.7.1
+release_commit=PENDING
+addon_version=(0,7,1)
 persistent_schema=2
-declared_blender=4.0+
-verified_blender=5.1.2,5.2.0
-release_asset=blender_take_system_v0_7_0.zip
-release_sha256=c363b7d2004f7f01d580844099502753fc12e10579ed04f29d3a8312086be432
-release_bytes=82769
+declared_blender=5.0+
+verified_blender=5.0.1,5.1.2,5.2.0
+release_asset=blender_take_system_v0_7_1.zip
+release_sha256=PENDING_AT_TAG (zip embeds timestamps; not byte-reproducible, hash the uploaded asset)
+release_bytes=83811
 ui_location=Properties>Scene
-phase=1-6 complete; v0.7 UI overhaul complete; Phase 7 deferred
+phase=1-6 complete; v0.7 UI overhaul complete; v0.7.1 audit cleanup complete; Phase 7 deferred
 license=none selected
 ```
 
@@ -53,8 +53,8 @@ Take Manager
   Add Take [child of highlighted row; Main=>top-level]
   Duplicate [highlighted take + complete descendant subtree]
   Delete | Reparent
-  Selected Take Settings [progressive disclosure]
-  Capture Changes [recording + recent-action capture]
+  Inherit All Render Groups [clears direct render records + batch output]
+  Capture Changes [recording + recent-action capture; inline box]
 Render Queue [collapsed; hierarchy ordered; read-only plan; explicit preflight/review/render]
 Advanced Overrides [collapsed]
 ```
@@ -116,14 +116,16 @@ gui_all=tests/run_take_system_gui_tests.ps1
 package=tests/build_take_system_package.ps1
 background_count=14 + isolated packaged install
 gui_cases=wide,narrow,review,settings
-last_full_result=2026-08-20 Blender 5.2.0 LTS PASS
-last_evidence=real 8x8 PNG render; save/reload; rollback injection; isolated ZIP install; wide/narrow draw; review/settings dialogs
+last_full_result=2026-08-20 Blender 5.2.0 LTS PASS and Blender 5.0.1 PASS (declared floor is executed)
+last_evidence=real 8x8 PNG render; save/reload; rollback injection; isolated ZIP install; wide/narrow draw; review/settings dialogs; v0.7.1 added declared-vs-registered UI guard, idle-tick write count, one-resolve-per-redraw, COLOR component round-trip, derived render-path table
 ```
 
 Feature-to-test routing is in `CONTRIBUTING.md`. Release validation must run
 both runners and independently compare ZIP entry SHA-256 values with source.
 
 ## RECENT_CHANGE_LOG
+
+2026-08-20 | v0.7.1-audit-cleanup | audit cleanup release | deleted `TS_PT_take_scene_settings`/`TS_PT_take_capture_changes` (~265 lines declared but absent from `ui.CLASSES`, so never registered since v0.7.0), restored the Inherit All Render Groups button into Take Manager, fixed COLOR+INT/BOOL decode, derived `_CORE_RENDER_SETTING_PATHS` from the group table, made render-path membership/group lookup O(1), stopped the recording timer rewriting `is_recording` every tick, cut take-list hierarchy resolution from once-per-row to once-per-redraw, cut render-overview resolves 6->1, removed 4 dead functions + 2 dead params, cleared enum caches on load, promoted `recent.scene_uid`, moved `bl_info` to author/doc_url/(5,0,0), derived the ZIP name from `bl_info` | the v0.7.0 overhaul reused `bl_order` 91/92 and orphaned two panels, which silently deleted a documented control and left six documents describing a UI that does not ship; the same audit found measurable idle cost and a latent silent-corruption path | UI drawing stays read-only and the deleted panels' remaining reachable content already lived on the hierarchy rows and in `_draw_capture_controls`; `is_render_setting_path` became a frozenset and `render_setting_group_for_path` a dict, both built at import with the previous precedence; core path ordering preserved because `_mandatory_batch_snapshots` restores engine->format->colour-depth in capture order | persistent schema stays 2 with no migration; no change to persistence, inheritance, recording, apply, or render-transaction semantics; the strict-apply rollback was reverted to its original `write_path_value` form after `take_system_apply_noop_test` showed the mechanism is pinned deliberately and no failure mode justified changing it | full suite PASS on Blender 5.2.0 and 5.0.1; measured idle `is_recording` writes 60/s->0, hierarchy rebuilds per redraw N+1->1, render-overview resolves 6->1; new guards in `check_documentation.py` (AST: every declared UI class must be in `ui.CLASSES`), `take_system_ui_test.py`, `take_system_recording_test.py`, `take_system_core_test.py`, `take_system_render_profile_test.py` | `resolved_scene_value` is now unused internally but retained as documented scripting API; four operators (`apply_active_take`, `apply_selected_take`, `clear_take_camera`, `capture_render_settings`) remain F3-only by choice; release commit/SHA/bytes still PENDING until the tag is cut
 
 2026-08-20 | docs/ai-handoff | contributor context | added `AGENTS.md`, canonical `AI_CONTEXT.md`, `ARCHITECTURE.md`, `CONTRIBUTING.md`, `CHANGELOG.md`, PR checklist, and Blender-independent documentation checker; updated both handoffs from prospective v0.6.2 guidance to v0.7.0 completion state | prevent cold-start agents from reimplementing completed UI work and encode mandatory invariants/test/release behavior | compact current truth is canonical; long handoffs remain historical depth; checker enforces required files, source-aligned version/schema, completion markers, relative links, and removal of obsolete repo path; future changes must prepend one record here | documentation/tooling only; no add-on/schema/artifact semantics | `tests/check_documentation.py`, link/version/consistency checks | no CI is configured because the available GitHub OAuth credential lacks workflow scope; Blender integration and doc checks run locally; context quality still depends on recording decision rationale, not just passing structural checks
 
@@ -147,7 +149,6 @@ both runners and independently compare ZIP entry SHA-256 values with source.
 P7_DEFERRED=json import/export with reconciliation diagnostics
 P7_DEFERRED=operator ordering; drag/drop only if Blender API proves robust
 P7_DEFERRED=opt-in cached previews/thumbnails; no hidden render-on-depsgraph
-COMPAT=execute Blender 4.x validation lane
 DOC=add formal public API stability policy only if external scripting consumers emerge
 LICENSE=user decision required before adding any license
 ```
@@ -166,6 +167,6 @@ R5 message bus is incomplete; depsgraph + guarded fallback remain authoritative
 R6 LayerCollection identity is per occurrence and context-sensitive; use cached occurrence paths/indexes
 R7 render files cannot be rolled back; restoration covers Blender/live state only
 R8 no CI currently launches Blender; green status is locally produced evidence
-R9 Blender 4.x claimed but not executed in current matrix
+R9 bl_info floor must stay executable; PATH_SUPPORTS_BLEND_RELATIVE made the old 4.0 claim unregisterable
 R10 no license selected
 ```

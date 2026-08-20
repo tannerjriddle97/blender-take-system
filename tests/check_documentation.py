@@ -60,6 +60,51 @@ def check_links() -> int:
     return checked
 
 
+def check_ui_classes_registered() -> int:
+    """Every declared panel/UIList must be listed in ``ui.CLASSES``.
+
+    v0.7.0 shipped two fully written panels that were never added to
+    ``CLASSES`` and so never registered, while six documents went on
+    describing them. This is the cheapest possible guard against a repeat: it
+    is pure AST and needs no Blender.
+    """
+
+    ui_path = ROOT / "blender_take_system" / "ui.py"
+    tree = ast.parse(ui_path.read_text(encoding="utf-8"), filename=str(ui_path))
+    declared = [
+        node.name
+        for node in tree.body
+        if isinstance(node, ast.ClassDef)
+        and node.name.startswith(("TS_PT_", "TS_UL_"))
+    ]
+    listed = set()
+    for node in tree.body:
+        if not isinstance(node, ast.Assign):
+            continue
+        if not any(
+            isinstance(target, ast.Name) and target.id == "CLASSES"
+            for target in node.targets
+        ):
+            continue
+        listed = {
+            element.id
+            for element in node.value.elts
+            if isinstance(element, ast.Name)
+        }
+    if not declared:
+        fail("No TS_PT_/TS_UL_ classes found in ui.py")
+    orphaned = [name for name in declared if name not in listed]
+    if orphaned:
+        fail(
+            "ui.py declares UI classes missing from ui.CLASSES (they would "
+            f"never register): {', '.join(sorted(orphaned))}"
+        )
+    unknown = sorted(listed - set(declared))
+    if unknown:
+        fail(f"ui.CLASSES lists undeclared names: {', '.join(unknown)}")
+    return len(declared)
+
+
 def main() -> None:
     missing = [path for path in REQUIRED if not (ROOT / path).is_file()]
     if missing:
@@ -106,6 +151,7 @@ def main() -> None:
         fail("Documentation consistency failures: " + "; ".join(failed))
 
     link_count = check_links()
+    ui_class_count = check_ui_classes_registered()
     print(
         "TAKE_SYSTEM_DOCUMENTATION_OK",
         {
@@ -113,6 +159,7 @@ def main() -> None:
             "schema": schema,
             "required": len(REQUIRED),
             "relative_links": link_count,
+            "ui_classes": ui_class_count,
         },
     )
 

@@ -1,6 +1,6 @@
 # Blender Take System — Version 0.7.0
 
-This package is an installable Blender 4.0+ addon implementing the persistent
+This package is an installable Blender 5.0+ addon implementing the persistent
 take data model, manual override capture/resolve/apply engine, and dockable Take
 Manager. Version `0.7.0` reorganizes the interface around a clear inherited
 Master Render Settings panel and a compact Take Manager. One **Add Take** action
@@ -19,7 +19,7 @@ depths, sibling isolation, and atomic hierarchy resolution.
 
 ## Install
 
-Install `blender_take_system_v0_7_0.zip` with:
+Install `blender_take_system_v0_7_1.zip` with:
 
 1. **Edit → Preferences → Add-ons → Install from Disk**
 2. Select the ZIP.
@@ -138,10 +138,12 @@ The independently inherited groups are:
 The values live when the editor opens are the trusted inherited baseline. If a
 child enables a group for the first time, those values seed Main and the edited
 values become the child records. Existing Main records are never replaced by a
-child edit. **Inherit All Render Groups** removes every direct render-profile
-record and clears the take's batch-output override. A legacy non-empty Output
-Override is recognized as a direct Output group when the file is opened in
-version 0.7.0.
+child edit. **Inherit All Render Groups**, in Take Manager beneath the
+Duplicate/Delete/Reparent row, removes every direct render-profile record and
+clears the take's batch-output override; unchecking every group in the dialog
+does not clear that output field. A legacy non-empty Output Override is
+recognized as a direct Output group when the file is opened in version 0.7.0
+or later.
 
 The portable core preset feature-detects and captures:
 
@@ -369,9 +371,10 @@ validated.
 7. Use the manager toolbar to duplicate a complete branch, delete a take, or
    reparent non-Main takes. Deleting a take adopts its direct children into the
    deleted take's parent.
-8. For a quicker workflow, expand **Capture Changes**, make a supported change
-   on the applied child, and press **Capture Recent Change** instead of manually
-   arming and recapturing each changed property.
+8. For a quicker workflow, use the **Capture Changes** box at the bottom of
+   Take Manager: make a supported change on the applied child and press
+   **Capture Most Recent Action** instead of manually arming and recapturing
+   each changed property.
 9. For collection variants, expose the Outliner's enabled-state restriction
    column, then use the same right-click workflow on its checkbox. Remember that
    this state belongs to the current View Layer, not globally to the Collection.
@@ -634,9 +637,9 @@ Blender automatically:
   --python '.\tests\take_system_persistence_test.py'
 ```
 
-The addon declares Blender 4.0+ compatibility. Automated runs have passed in
-Blender 5.1.2 and Blender 5.2.0 LTS; the declared minimum still needs a real
-Blender 4.x CI/manual lane. The all-tests script runs core, changed-only apply,
+The addon declares Blender 5.0+ compatibility. Automated runs have passed in
+Blender 5.0.1, 5.1.2, and 5.2.0 LTS, so the declared minimum is an executed
+lane rather than an assumption. The all-tests script runs core, changed-only apply,
 CollectionProperty/UUID stability, hierarchy, camera/render/batch, granular
 render profiles, operator, Take Manager, collection-state, recent-action,
 automatic-recording, tracker performance/behavior, save/reload, and isolated

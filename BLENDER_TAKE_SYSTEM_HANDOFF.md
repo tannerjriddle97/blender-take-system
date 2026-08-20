@@ -1,8 +1,8 @@
-# Blender Take System - v0.7.0 Engineering Handoff
+# Blender Take System - v0.7.1 Engineering Handoff
 
 Last updated: 2026-08-20
 
-Status: current architectural reference through v0.7.0. For the lowest-token
+Status: current architectural reference through v0.7.1. For the lowest-token
 current state and reverse-chronological decision delta, read `AGENTS.md` and
 `AI_CONTEXT.md` first. `ARCHITECTURE.md` is the canonical boundary/invariant
 map. This file retains deeper implementation and failure rationale.
@@ -63,13 +63,13 @@ ordering improvements, and opt-in take previews/thumbnails.
 
 Current release:
 
-- Add-on version: `0.7.0`
+- Add-on version: `0.7.1`
 - Persistent schema: `2`
-- Declared Blender support: `4.0.0+`
-- Actually tested: Blender `5.1.2` and `5.2.0`
+- Declared Blender support: `5.0.0+`
+- Actually tested: Blender `5.0.1`, `5.1.2`, and `5.2.0`
 - Release commit: `9f39e44b7478e917005a735fddb5e4f8616e1d7c`
-- Release: `https://github.com/tannerjriddle97/blender-take-system/releases/tag/v0.7.0`
-- Release ZIP: `blender_take_system_v0_7_0.zip`
+- Release: `https://github.com/tannerjriddle97/blender-take-system/releases/tag/v0.7.1`
+- Release ZIP: `blender_take_system_v0_7_1.zip`
 - ZIP SHA-256:
   `C363B7D2004F7F01D580844099502753FC12E10579ED04F29D3A8312086BE432`
 
@@ -80,7 +80,7 @@ but it is not yet a complete formal developer reference.
 
 What is strong:
 
-- `blender_take_system/README.md` is detailed and current through v0.7.0. It covers installation,
+- `blender_take_system/README.md` is detailed and current through v0.7.1. It covers installation,
   UI access, hierarchy behavior, automatic recording, inherited render
   profiles, camera/render workflows, transactional batch behavior, collection
   states, recent-action capture, performance, limitations, scripting examples,
@@ -110,8 +110,8 @@ Remaining documentation weaknesses:
 - There is no generated API reference or formal semantic-versioning/API-
   stability promise. `AI_CONTEXT.md` is the compact decision log rather than a
   full ADR collection.
-- Blender 4.x is declared but still lacks a real automated/manual validation
-  lane.
+- Blender 5.0 is the declared floor and the full suite is executed against
+  Blender 5.0.1, 5.1.2, and 5.2.0.
 
 Practical verdict: the project is documented well enough to maintain safely
 when paired with this handoff and the tests. It is not yet documented like a
@@ -157,7 +157,7 @@ Explicit non-goals/current deferrals:
 | `blender_take_system/README.md` | User guide, behavior reference, limitations, test instructions |
 | `tests/` | Blender background/GUI integration tests and package builder |
 | `examples/take_system_phase_1_2_demo.py` | Small Main/Red/Blue example scene script |
-| GitHub release asset | Immutable installable `blender_take_system_v0_7_0.zip` |
+| GitHub release asset | Immutable installable `blender_take_system_v0_7_1.zip` |
 
 The package builder deliberately includes only:
 
@@ -645,10 +645,11 @@ Open it by:
   **Take Manager**; or
 - pressing F3 and running **Open Take Manager in Current Area**.
 
-Panels:
+Panels (all four are listed in `ui.CLASSES`; anything declared but unlisted
+would silently never register):
 
-- `SCENE_PT_take_manager`: hierarchy and main take controls.
-- `SCENE_PT_take_scene_settings`: selected take camera/render preset.
+- `SCENE_PT_take_master_render`: inherited render baseline stored on Main.
+- `SCENE_PT_take_manager`: hierarchy, take actions, and change capture.
 - `SCENE_PT_take_batch_render`: inclusion/output controls and render button.
 - `SCENE_PT_take_overrides`: direct override inspector/removal.
 
@@ -818,7 +819,8 @@ and four non-background GUI cases in Blender 5.2.0 LTS. The GUI cases covered
 wide and approximately 310-pixel Properties widths, render review, and settings
 apply confirmation/dialog behavior. The release archive's eight entries were
 independently hashed against source; its GitHub asset digest matched the SHA-256
-listed above. Blender 4.x remains a declared-but-unverified compatibility target.
+listed above. Version 0.7.1 additionally ran the full background suite against
+Blender 5.0.1, which is now the declared floor.
 
 An isolated non-background Blender 5.2 GUI-context smoke test also verified the
 real record-toggle operator, Undo shutdown/rebaseline, restart after Undo,
@@ -958,7 +960,8 @@ Thumbnail guidance:
 11. Rebuild and verify the installable ZIP after distributable source changes,
     using a new version or branch-specific output path; never replace a
     published version with different bytes.
-12. Add a Blender 4.x validation lane before claiming verified 4.x support.
+12. Run the suite against the declared Blender floor before changing it;
+    `bl_info["blender"]` must never claim a version that cannot register.
 13. Prefer MCP for live Blender work. Desktop control needs fresh explicit
     authorization in the chat doing that work.
 

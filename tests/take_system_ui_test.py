@@ -445,6 +445,32 @@ try:
             ui_class.is_registered,
             f"{ui_class.__name__} is not registered",
         )
+    # An allowlist alone cannot catch a panel that was written but never added
+    # to ui.CLASSES, which is how v0.7.0 shipped two unregistered panels. Also
+    # assert the inverse: nothing declared may be left out.
+    declared_ui_classes = [
+        getattr(ui, attribute)
+        for attribute in dir(ui)
+        if attribute.startswith(("TS_PT_", "TS_UL_"))
+    ]
+    require(
+        declared_ui_classes,
+        "No UI classes were discovered in the ui module",
+    )
+    unregistered = sorted(
+        ui_class.__name__
+        for ui_class in declared_ui_classes
+        if not ui_class.is_registered
+    )
+    require(
+        not unregistered,
+        "ui.py declares UI classes that never register: "
+        + ", ".join(unregistered),
+    )
+    require(
+        all(ui_class in ui.CLASSES for ui_class in declared_ui_classes),
+        "A declared UI class is missing from ui.CLASSES",
+    )
     require(
         ui.TS_PT_take_manager.bl_space_type == "PROPERTIES"
         and ui.TS_PT_take_manager.bl_region_type == "WINDOW"
@@ -476,6 +502,105 @@ try:
         "take_system.open_take_settings"
         in ui.TS_UL_takes.draw_item.__code__.co_consts,
         "Take rows do not expose camera/render settings launchers",
+    )
+    # Clearing render groups also clears the take's batch-output override, so
+    # unchecking every group in the render dialog is not an equivalent path.
+    # This button is documented and must stay reachable from a live panel.
+    require(
+        "take_system.clear_render_settings"
+        in ui.TS_PT_take_manager.draw.__code__.co_consts,
+        "Take Manager does not expose Inherit All Render Groups",
+    )
+    # The button's enablement must track the same state its label advertises:
+    # a batch-output override alone is a direct Output group and must be
+    # clearable, because the render dialog's group toggles never clear it.
+    inherit_probe = engine.create_take(
+        scene,
+        "Inherit Probe",
+        parent_uuid=engine.ensure_main_take(scene).uuid,
+        make_active=False,
+    )
+    inherit_probe_uuid = inherit_probe.uuid
+    require(
+        not engine.take_has_render_settings(scene, inherit_probe)
+        and not engine.direct_render_profile_groups(scene, inherit_probe),
+        "A fresh take already reports direct render settings",
+    )
+    engine.find_take(scene, inherit_probe_uuid).render_output_path = "//probe.png"
+    inherit_probe = engine.find_take(scene, inherit_probe_uuid)
+    require(
+        engine.take_has_render_settings(scene, inherit_probe)
+        and engine.RENDER_GROUP_OUTPUT
+        in engine.direct_render_profile_groups(scene, inherit_probe),
+        "A batch-output override is not reported as a direct Output group",
+    )
+    require(
+        engine.take_has_render_settings(scene, inherit_probe)
+        == bool(engine.direct_render_profile_groups(scene, inherit_probe)),
+        "Inherit button enablement disagrees with the direct-groups label",
+    )
+    engine.delete_take(scene, inherit_probe_uuid)
+    # Resolving the take tree is O(takes); doing it per row made a redraw
+    # O(takes squared). filter_items must resolve once and cache for draw_item.
+    hierarchy_calls = []
+    real_hierarchy_rows = engine.take_hierarchy_rows
+
+    def counting_hierarchy_rows(target_scene):
+        hierarchy_calls.append(target_scene)
+        return real_hierarchy_rows(target_scene)
+
+    class _FilterHost:
+        # UILists cannot be instantiated from Python; filter_items only needs
+        # bitflag_filter_item and somewhere to stash the cache.
+        bitflag_filter_item = 1 << 30
+
+    filter_host = _FilterHost()
+    engine.take_hierarchy_rows = counting_hierarchy_rows
+    try:
+        ui.TS_UL_takes.filter_items(
+            filter_host,
+            bpy.context,
+            scene.take_system,
+            "takes",
+        )
+    finally:
+        engine.take_hierarchy_rows = real_hierarchy_rows
+    require(
+        len(hierarchy_calls) == 1,
+        f"filter_items resolved the take tree {len(hierarchy_calls)} times",
+    )
+    require(
+        getattr(filter_host, "_row_cache", None)
+        and len(filter_host._row_cache) == len(scene.take_system.takes),
+        "filter_items did not cache a hierarchy row for every take",
+    )
+    require(
+        all(
+            take.uuid in filter_host._row_cache
+            for take in scene.take_system.takes
+        ),
+        "draw_item would miss its cached row for at least one take",
+    )
+    # Reading several resolved Scene values must share one resolution pass.
+    resolve_calls = []
+    real_resolve_take = engine.resolve_take
+
+    def counting_resolve_take(*args, **kwargs):
+        resolve_calls.append(args)
+        return real_resolve_take(*args, **kwargs)
+
+    engine.resolve_take = counting_resolve_take
+    try:
+        overview = ui._render_profile_overview(scene, engine.ensure_main_take(scene))
+    finally:
+        engine.resolve_take = real_resolve_take
+    require(
+        len(resolve_calls) == 1,
+        f"Render overview resolved the take {len(resolve_calls)} times",
+    )
+    require(
+        set(overview) == set(ui._OVERVIEW_PATHS),
+        "Render overview lost a reported field",
     )
     for operator_class in (
         operators.TS_OT_apply_selected_take,

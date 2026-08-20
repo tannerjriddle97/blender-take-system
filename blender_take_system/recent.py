@@ -175,8 +175,18 @@ def _id_uid(id_block):
         return 0
 
 
-def _scene_uid(scene):
+def scene_uid(scene):
+    """Return a stable runtime identity for one Scene.
+
+    Public because :mod:`recording` keys its own per-Scene status on exactly
+    the same identity and must not reach into this module's internals.
+    """
+
     return _id_uid(scene) or id(scene)
+
+
+# Short private alias for this module's own call sites.
+_scene_uid = scene_uid
 
 
 def _safe_target_name(target_id):
@@ -978,10 +988,6 @@ def _discover_scene_properties(scene, layer_snapshot=None):
     return candidates
 
 
-def _layer_collection_topology_signature(scene):
-    return _layer_collection_snapshot(scene).signature
-
-
 def _custom_keys_signature(id_block):
     try:
         return tuple(
@@ -1494,11 +1500,6 @@ def _dirty_ids_from_depsgraph(depsgraph):
         if uid:
             dirty[uid] = source
     return dirty
-
-
-def _dirty_uids_from_depsgraph(depsgraph):
-    dirty_ids = _dirty_ids_from_depsgraph(depsgraph)
-    return None if dirty_ids is None else set(dirty_ids)
 
 
 def _structure_changed(scene, state, dirty_ids):

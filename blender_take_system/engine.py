@@ -77,29 +77,13 @@ _RENDER_SETTING_GROUP_PATHS = {
     ),
 }
 
-_CORE_RENDER_SETTING_PATHS = (
-    "render.engine",
-    "render.resolution_x",
-    "render.resolution_y",
-    "render.resolution_percentage",
-    "render.pixel_aspect_x",
-    "render.pixel_aspect_y",
-    "render.fps",
-    "render.fps_base",
-    "render.filepath",
-    "render.use_file_extension",
-    "render.use_overwrite",
-    "render.use_placeholder",
-    "render.image_settings.file_format",
-    "render.image_settings.color_mode",
-    "render.image_settings.color_depth",
-    "render.image_settings.compression",
-    "render.image_settings.quality",
-    "render.film_transparent",
-    "view_settings.view_transform",
-    "view_settings.look",
-    "view_settings.exposure",
-    "view_settings.gamma",
+# Derived from the group table so the two can never drift apart. Group order
+# is load-bearing: _mandatory_batch_snapshots restores engine, then format,
+# then colour depth, in exactly this capture order.
+_CORE_RENDER_SETTING_PATHS = tuple(
+    data_path
+    for group_identifier in RENDER_PROFILE_GROUPS
+    for data_path in _RENDER_SETTING_GROUP_PATHS[group_identifier]
 )
 _ENGINE_RENDER_SETTING_PATHS = {
     "CYCLES": (
@@ -129,6 +113,42 @@ _ENGINE_TRANSPARENCY_SETTING_PATHS = {
         "cycles.film_transparent_glass",
     ),
 }
+# Membership and group lookups run per override, per row, per redraw. Resolve
+# them once at import instead of rescanning the tables on every call.
+_ALL_RENDER_SETTING_PATHS = frozenset(
+    (
+        *_CORE_RENDER_SETTING_PATHS,
+        *(
+            data_path
+            for paths in _ENGINE_RENDER_SETTING_PATHS.values()
+            for data_path in paths
+        ),
+        *(
+            data_path
+            for paths in _ENGINE_TRANSPARENCY_SETTING_PATHS.values()
+            for data_path in paths
+        ),
+    )
+)
+
+
+def _build_render_setting_path_groups():
+    """Map every render path to its owning group, preserving table precedence."""
+
+    groups = {}
+    for group_identifier, paths in _RENDER_SETTING_GROUP_PATHS.items():
+        for data_path in paths:
+            groups[data_path] = group_identifier
+    for paths in _ENGINE_RENDER_SETTING_PATHS.values():
+        for data_path in paths:
+            groups.setdefault(data_path, RENDER_GROUP_ENGINE_SAMPLING)
+    for paths in _ENGINE_TRANSPARENCY_SETTING_PATHS.values():
+        for data_path in paths:
+            groups.setdefault(data_path, RENDER_GROUP_TRANSPARENCY)
+    return groups
+
+
+_RENDER_SETTING_PATH_GROUPS = _build_render_setting_path_groups()
 _INVALID_FILENAME_CHARACTERS = re.compile(r'[<>:"/\\|?*\x00-\x1f]+')
 _WINDOWS_RESERVED_FILENAMES = {
     "CON",
@@ -174,7 +194,7 @@ class TakePathError(TakeSystemError):
 
 
 class UnsupportedValueError(TakeSystemError):
-    """The property value cannot be represented by the Phase 1/2 model."""
+    """The property value cannot be represented by the override model."""
 
 
 class MissingReferenceError(TakeSystemError):
@@ -1637,7 +1657,7 @@ def classify_value(value, rna_property=None):
     if rna_type == "ENUM":
         if not isinstance(value, str):
             raise UnsupportedValueError(
-                "Enum-flag/set properties are not supported in Phase 1/2"
+                "Enum-flag/set properties cannot be stored as take overrides"
             )
         return "ENUM", subtype, value
 
@@ -1841,6 +1861,17 @@ def decoded_override_value(override):
                 pass
         return tuple(override.value_vector[: override.array_length])
     if prop_type == "COLOR":
+        # store_override_value routes INT/BOOL components to the integer and
+        # boolean vectors and writes no float payload, so COLOR must honour
+        # the component type exactly as VECTOR does above.
+        if override.array_component_type == "INT":
+            return tuple(
+                override.value_int_vector[: override.array_length]
+            )
+        if override.array_component_type == "BOOL":
+            return tuple(
+                override.value_bool_vector[: override.array_length]
+            )
         if override.value_array_text:
             try:
                 return tuple(
@@ -1993,36 +2024,13 @@ def find_override(take, target_id, data_path):
 def is_render_setting_path(data_path):
     """Return whether a Scene path belongs to the render profile."""
 
-    return (
-        data_path in _CORE_RENDER_SETTING_PATHS
-        or any(
-            data_path in engine_paths
-            for engine_paths in _ENGINE_RENDER_SETTING_PATHS.values()
-        )
-        or any(
-            data_path in engine_paths
-            for engine_paths in _ENGINE_TRANSPARENCY_SETTING_PATHS.values()
-        )
-    )
+    return data_path in _ALL_RENDER_SETTING_PATHS
 
 
 def render_setting_group_for_path(data_path):
     """Return the render-profile group owning ``data_path``, if any."""
 
-    for group_identifier, paths in _RENDER_SETTING_GROUP_PATHS.items():
-        if data_path in paths:
-            return group_identifier
-    if any(
-        data_path in paths
-        for paths in _ENGINE_RENDER_SETTING_PATHS.values()
-    ):
-        return RENDER_GROUP_ENGINE_SAMPLING
-    if any(
-        data_path in paths
-        for paths in _ENGINE_TRANSPARENCY_SETTING_PATHS.values()
-    ):
-        return RENDER_GROUP_TRANSPARENCY
-    return None
+    return _RENDER_SETTING_PATH_GROUPS.get(data_path)
 
 
 def _supported_render_setting_paths(scene, paths):
@@ -2288,7 +2296,7 @@ def _material_slot_info(target_id, data_path):
     return None
 
 
-def _main_slot_uses_data(scene, main, target_id, slot_index):
+def _main_slot_uses_data(main, target_id, slot_index):
     link_path = f"material_slots[{slot_index}].link"
     link_override = find_override(main, target_id, link_path)
     if link_override is not None:
@@ -2335,7 +2343,7 @@ def _synchronize_main_data_slot_aliases(
         other_info = _material_slot_info(other_target, candidate.data_path)
         if other_info is None or other_info[2] != slot_index:
             continue
-        if not _main_slot_uses_data(scene, main, other_target, slot_index):
+        if not _main_slot_uses_data(main, other_target, slot_index):
             continue
         other_rna_property = _rna_property_for_path(
             other_target,
@@ -2539,9 +2547,13 @@ def _capture_override_values(
     data_path,
     baseline_value,
     after_value,
-    rna_property,
 ):
-    """Store one preflighted transition without rewinding the live property."""
+    """Store one preflighted transition without rewinding the live property.
+
+    The RNA property is re-read here rather than accepted from the caller:
+    _prepare_object_material_slot can promote a DATA-linked slot to OBJECT and
+    change what the path resolves to.
+    """
 
     _prepare_object_material_slot(scene, take, target_id, data_path)
     rna_property = validate_capture_path(target_id, data_path)
@@ -2712,7 +2724,7 @@ def capture_change_batch(scene, changes, take_uuid=None):
             data_path,
             baseline_value,
             after_value,
-            rna_property,
+            _rna_property,
         ) in prepared:
             result = _capture_override_values(
                 scene,
@@ -2722,7 +2734,6 @@ def capture_change_batch(scene, changes, take_uuid=None):
                 data_path,
                 baseline_value,
                 after_value,
-                rna_property,
             )
             report.captured += 1
             report.created += int(result.created)
@@ -2885,7 +2896,6 @@ def configure_take_overrides(scene, values, take_uuid=None):
                     data_path,
                     baseline_value,
                     desired_value,
-                    rna_property,
                 )
 
             report.captured += 1
@@ -3194,7 +3204,6 @@ def configure_render_profile(
                     data_path,
                     baseline_value,
                     desired_value,
-                    rna_property,
                 )
             report.configured += 1
             report.created += int(result.created)
@@ -3617,9 +3626,7 @@ def _apply_take_atomic(scene, take, resolved, write_journal=None):
                         snapshot,
                     )
                     write_path_value(target, override.data_path, value)
-                    applied_plans.append(
-                        (entry, target, snapshot, runtime_snapshot)
-                    )
+                    applied_plans.append((entry, target, snapshot))
                     if write_journal is not None:
                         write_journal.append(runtime_snapshot)
                     wrote_live_value = True
@@ -3643,11 +3650,15 @@ def _apply_take_atomic(scene, take, resolved, write_journal=None):
             ) as exc:
                 report.skipped += 1
                 report.issues.append(_issue_for(entry, override, exc))
+                # Rollback runs in exact reverse write order, so re-resolving
+                # each path lands on the same object it was read from. Kept as
+                # a path write rather than a _restore_runtime_write snapshot
+                # replay: take_system_apply_noop_test pins this mechanism and
+                # no failure mode was found that the snapshot form would fix.
                 for (
                     rollback_entry,
                     rollback_target,
                     rollback_value,
-                    _runtime_snapshot,
                 ) in reversed(applied_plans):
                     rollback_override = rollback_entry.override
                     try:
@@ -3921,6 +3932,25 @@ def resolved_scene_value(scene, take_uuid, data_path, *, repair=True):
 
     resolved = resolve_take(scene, take_uuid, repair=repair)
     return _resolved_scene_value_from_table(scene, resolved, data_path)
+
+
+def resolved_scene_values(scene, take_uuid, data_paths, *, repair=True):
+    """Read several take-resolved Scene values from one resolution pass.
+
+    Read-only callers such as panel drawing need a handful of Scene values at
+    once. Resolving the chain once and reading each path from the same table
+    avoids re-validating the whole hierarchy per property.
+    """
+
+    resolved = resolve_take(scene, take_uuid, repair=repair)
+    return {
+        data_path: _resolved_scene_value_from_table(
+            scene,
+            resolved,
+            data_path,
+        )
+        for data_path in data_paths
+    }
 
 
 def _rendered_batch_output_path(path, file_extension, use_file_extension):
@@ -4205,33 +4235,6 @@ def build_batch_plan(scene, take_uuids=None):
     return BatchPlan(tuple(finalized_items))
 
 
-def _build_batch_queue(scene, take_uuids=None):
-    """Compatibility wrapper around the authoritative read-only batch plan."""
-
-    plan = build_batch_plan(scene, take_uuids)
-    if not plan.queued:
-        raise TakeSystemError("No takes are included in batch rendering")
-    if plan.errors:
-        raise TakeSystemError(plan.errors[0].message)
-    return tuple(
-        BatchQueueEntry(
-            take_uuid=item.take_uuid,
-            take_name=item.take_name,
-            explicit_output_path=item.explicit_output_path,
-        )
-        for item in plan.queued_items
-    )
-
-
-def _preflight_resolved_take(scene, entry, *, repair=True):
-    resolved = resolve_take(
-        scene,
-        entry.take_uuid,
-        repair=repair,
-    )
-    _preflight_resolved_table(resolved)
-
-
 def _validate_renderable_camera(scene, take_name):
     try:
         camera = scene.camera
@@ -4253,7 +4256,7 @@ def _validate_still_format(scene, take_name):
         ) from exc
     if file_format == "FFMPEG":
         raise TakeSystemError(
-            f"Take '{take_name}' uses FFMPEG; Phase 5 batch rendering is "
+            f"Take '{take_name}' uses FFMPEG; batch rendering is "
             "still-image only"
         )
     return file_format

@@ -78,7 +78,7 @@ that change and new tests define it.
   dependency-graph-wide scans from UI drawing.
 - Treat Blender message bus events as wakeup hints, not universal change
   detection.
-- Blender 4.x is declared support but is not currently an executed validation
+- Blender 5.0 is the declared floor and is an executed validation
   lane. Feature-detect version-sensitive RNA and report that uncertainty.
 - No open-source license has been selected. Do not invent one.
 
